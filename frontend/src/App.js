@@ -14,6 +14,7 @@ import ContractDetailPage from './pages/ContractDetailPage';
 import ContractsPage from './pages/ContractsPage';
 import DashboardPage from './pages/DashboardPage';
 import DocumentsPage from './pages/DocumentsPage';
+import ExpenseControlPage from './pages/ExpenseControlPage';
 import MarketingPage from './pages/MarketingPage';
 import PublicDemoPage from './pages/PublicDemoPage';
 import WorkspacePage from './pages/WorkspacePage';
@@ -219,11 +220,12 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
   async function handleOpenDocument(documentId) {
     resetMessages();
     const data = await openDocument(documentId);
-    if (!data) return;
+    if (!data) return false;
 
     setResult(data);
     setDraft(data.data);
     navigate('/workspace');
+    return true;
   }
 
   async function handleSaveReview() {
@@ -305,6 +307,12 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
     <Routes>
       <Route element={<AppShell auth={auth} health={health} onLogout={logoutAndReset} />}>
         <Route index element={<DashboardPage dashboard={dashboard} onRefresh={loadDashboard} />} />
+        <Route
+          path="expense-control"
+          element={['owner', 'accountant'].includes(auth.membership?.role)
+            ? <ExpenseControlPage auth={auth} onOpenDocument={handleOpenDocument} />
+            : <Navigate to="/" replace />}
+        />
         <Route
           path="documents"
           element={(

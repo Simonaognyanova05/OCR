@@ -100,7 +100,10 @@ test("review rules drop unknown document and item fields before storage", () => 
       name: "Service",
       quantity: 1,
       unitPrice: 120,
-      totalPrice: 120
+      totalPrice: 120,
+      unit: null,
+      priceBasis: "unknown",
+      vatRate: null
     }
   ]);
   assert.deepEqual(reviewed.warnings, ["manual_note"]);
@@ -131,7 +134,10 @@ test("review rules normalize invalid shaped accounting fields into review-blocki
       name: "",
       quantity: 1,
       unitPrice: 120,
-      totalPrice: 120
+      totalPrice: 120,
+      unit: null,
+      priceBasis: "unknown",
+      vatRate: null
     }
   ]);
   assert.equal(reviewed.needsReview, true);

@@ -59,7 +59,7 @@ const expenseDocumentSchema = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "quantity", "unitPrice", "totalPrice"],
+        required: ["name", "quantity", "unitPrice", "totalPrice", "unit", "priceBasis", "vatRate"],
         properties: {
           name: {
             type: "string",
@@ -67,7 +67,10 @@ const expenseDocumentSchema = {
           },
           quantity: { type: ["number", "null"] },
           unitPrice: { type: ["number", "null"] },
-          totalPrice: { type: ["number", "null"] }
+          totalPrice: { type: ["number", "null"] },
+          unit: { type: ["string", "null"], description: "Visible unit of measure; null when absent, do not infer." },
+          priceBasis: { type: "string", enum: ["net", "gross", "unknown"], description: "Whether unitPrice and totalPrice exclude VAT, include VAT, or are unclear." },
+          vatRate: { type: ["number", "null"], description: "Explicit line VAT percentage, e.g. 20, 9 or 0. Null when not evidenced." }
         }
       }
     },

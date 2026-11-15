@@ -7,6 +7,7 @@ const iconPaths = {
   scan: ['M4 8V5a1 1 0 0 1 1-1h3', 'M16 4h3a1 1 0 0 1 1 1v3', 'M20 16v3a1 1 0 0 1-1 1h-3', 'M8 20H5a1 1 0 0 1-1-1v-3', 'M8 12h8'],
   files: ['M7 3h8l4 4v14H7z', 'M15 3v5h5', 'M10 13h6', 'M10 17h6'],
   contract: ['M6 3h9l4 4v14H6z', 'M15 3v5h5', 'M9 13h7', 'M9 17h5'],
+  control: ['M3 12h4l3-7 4 14 3-7h4', 'M3 21h18'],
   company: ['M4 21V7l8-4 8 4v14', 'M9 21v-5h6v5', 'M8 9h.01', 'M12 9h.01', 'M16 9h.01', 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
   admin: ['M12 3 20 7v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 'M9 12l2 2 4-4'],
   logout: ['M10 17l5-5-5-5', 'M15 12H3', 'M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5'],
@@ -23,6 +24,7 @@ function Icon({ name, size = 20 }) {
 const primaryItems = [
   { to: '/', label: 'Начало', icon: 'home', end: true },
   { to: '/workspace', label: 'Сканирай', icon: 'scan' },
+  { to: '/expense-control', label: 'Контрол на разходите', icon: 'control', roles: ['owner', 'accountant'] },
 ];
 
 const documentItems = [
@@ -52,7 +54,7 @@ function AppShell({ auth, health, onLogout }) {
 
         <div className="nav-caption">Работно пространство</div>
         <nav className="main-nav" aria-label="Основна навигация">
-          {primaryItems.map((item) => (
+          {primaryItems.filter((item) => !item.roles || item.roles.includes(auth.membership?.role)).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

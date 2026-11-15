@@ -577,5 +577,6 @@ async function generateMonthlyPdfReport(companyId, month) {
 module.exports = {
   generateExcelExport,
   generateMonthlyPdfReport,
-  generatePdfExport
+  generatePdfExport,
+  registerPdfFonts
 };

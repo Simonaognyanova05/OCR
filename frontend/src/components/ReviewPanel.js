@@ -127,6 +127,27 @@ function ExpenseResult({
           <Field label="Валута" path="currency" draft={draft} onChange={onUpdateDraft} />
         </div>
 
+        {draft.items?.length > 0 && (
+          <details>
+            <summary>Редове и ценова база за финансов контрол ({draft.items.length})</summary>
+            <p>За сравнение на цени провери мерната единица и дали цените включват ДДС. При неизвестна база редът няма да се използва за ценови сигнали.</p>
+            {draft.items.map((item, index) => (
+              <fieldset key={index}>
+                <legend>Ред {index + 1}</legend>
+                <div className="edit-form review-fields">
+                  <Field label="Артикул / услуга" path={`items.${index}.name`} draft={draft} onChange={onUpdateDraft} />
+                  <Field label="Количество" path={`items.${index}.quantity`} type="number" draft={draft} onChange={onUpdateDraft} />
+                  <Field label="Мерна единица" path={`items.${index}.unit`} draft={draft} onChange={onUpdateDraft} />
+                  <Field label="Единична цена" path={`items.${index}.unitPrice`} type="number" draft={draft} onChange={onUpdateDraft} />
+                  <Field label="Стойност на реда" path={`items.${index}.totalPrice`} type="number" draft={draft} onChange={onUpdateDraft} />
+                  <SelectField label="Ценова база" path={`items.${index}.priceBasis`} draft={draft} onChange={onUpdateDraft} options={['net', 'gross', 'unknown']} labels={{ net: 'Без ДДС', gross: 'С ДДС', unknown: 'Неизвестна' }} />
+                  <Field label="ДДС ставка (%)" path={`items.${index}.vatRate`} type="number" draft={draft} onChange={onUpdateDraft} />
+                </div>
+              </fieldset>
+            ))}
+          </details>
+        )}
+
         {!publicMode && (
           <div className="actions">
             <button type="button" className="secondary-button" onClick={onSaveReview} disabled={saving}>Запази корекциите</button>

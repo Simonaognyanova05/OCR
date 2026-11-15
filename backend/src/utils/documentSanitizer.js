@@ -57,7 +57,13 @@ function sanitizeItems(value) {
       name: sanitizeNullableText(source.name, { nullIfGarbled: true }) || "",
       quantity: sanitizeNullableNumber(source.quantity),
       unitPrice: sanitizeNullableNumber(source.unitPrice),
-      totalPrice: sanitizeNullableNumber(source.totalPrice)
+      totalPrice: sanitizeNullableNumber(source.totalPrice),
+      unit: sanitizeNullableText(source.unit, { nullIfGarbled: true }),
+      priceBasis: ["net", "gross"].includes(source.priceBasis) ? source.priceBasis : "unknown",
+      vatRate: (() => {
+        const rate = sanitizeNullableNumber(source.vatRate);
+        return rate !== null && rate >= 0 && rate <= 100 ? rate : null;
+      })()
     };
   });
 }
