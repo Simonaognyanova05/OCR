@@ -4,6 +4,7 @@ import { downloadExpenseControlReport, getExpenseControlOverview, getExpenseCont
 
 jest.mock('react-router-dom', () => ({ Link: ({ to, children }) => <a href={to}>{children}</a> }));
 jest.mock('../services/expenseControlService');
+jest.mock('../utils/date', () => ({ getCurrentMonthValue: () => '2026-11' }));
 
 const auth = { token: 'session-token', membership: { role: 'owner' } };
 const evidence = (id, price) => ({ sourceType: 'document', documentId: id, documentNumber: id, issueDate: '2026-11-10', supplierName: 'Доставчик А',
@@ -18,6 +19,22 @@ function overview(overrides = {}) {
     estimatedExposure: [{ currency: 'EUR', amount: 20 }], confirmedExposure: [] },
   coverage: { checkedDocuments: 1, historyDocuments: 2, comparableItemRows: 2, itemRows: 2, priceIncreaseThresholdPercent: 15, minimumPriceImpact: 5 },
   alerts: [alert], pagination: { page: 1, pages: 1, total: 1, limit: 20 }, ...overrides };
+}
+
+function availability(month, status = 'approved') {
+  const counts = { totalDocuments: 1, approvedDocuments: status === 'approved' ? 1 : 0,
+    needsReviewDocuments: status === 'needs_review' ? 1 : 0, uploadedDocuments: 0, processingDocuments: 0, failedDocuments: 0, otherDocuments: 0 };
+  const empty = { ...counts, totalDocuments: 0, approvedDocuments: 0, needsReviewDocuments: 0 };
+  return { totals: counts, undated: empty, selectedMonth: { month, ...(month === '2026-08' ? counts : empty) },
+    suggestedMonth: '2026-08', latestApprovedMonth: status === 'approved' ? '2026-08' : null,
+    months: [{ month: '2026-08', ...counts }], monthCount: 1 };
+}
+
+function noSignalsOverview(month, status = 'approved') {
+  const checked = month === '2026-08' && status === 'approved' ? 1 : 0;
+  return overview({ alerts: [], summary: { total: 0, open: 0, confirmed: 0, dismissed: 0, unquantified: 0, estimatedExposure: [], confirmedExposure: [] },
+    coverage: { ...overview().coverage, checkedDocuments: checked, historyDocuments: checked },
+    pagination: { page: 1, pages: 0, total: 0 }, availability: availability(month, status) });
 }
 
 beforeEach(() => {
@@ -115,4 +132,31 @@ test('changing month ignores a late response for the old month and resets filter
   await act(async () => { resolveOld(overview()); });
   expect(screen.queryByText(alert.title)).not.toBeInTheDocument();
   expect(getExpenseControlOverview).toHaveBeenLastCalledWith(expect.objectContaining({ month: '2025-02', page: 1, status: '', type: '' }), auth.token);
+});
+
+test('opens an available issue month automatically, then respects a manually chosen empty month', async () => {
+  getExpenseControlOverview.mockImplementation(async ({ month }) => noSignalsOverview(month));
+  render(<ExpenseControlPage auth={auth} onOpenDocument={jest.fn()} />);
+  await screen.findByRole('region', { name: 'Налични документи и статус' });
+  await waitFor(() => expect(screen.getByLabelText('Месец за анализ')).toHaveValue('2026-08'));
+  expect(screen.getByText(/Показваме август 2026/)).toBeInTheDocument();
+  expect(screen.getByText('Проверени документи').closest('article')).toHaveTextContent('1');
+  expect(screen.getByText(/За сравнение на цени е нужен поне един по-ранен/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Месец за анализ'), { target: { value: '2026-11' } });
+  await screen.findByText('Все още няма одобрени документи за този месец');
+  expect(screen.getByLabelText('Месец за анализ')).toHaveValue('2026-11');
+  expect(screen.queryByText(/Показваме август 2026/)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Месеци с документи'), { target: { value: '2026-08' } });
+  await waitFor(() => expect(getExpenseControlOverview).toHaveBeenLastCalledWith(expect.objectContaining({ month: '2026-08' }), auth.token));
+});
+
+test('shows an existing document awaiting approval without inventing approved totals or asking for a new upload', async () => {
+  getExpenseControlOverview.mockImplementation(async ({ month }) => noSignalsOverview(month, 'needs_review'));
+  render(<ExpenseControlPage auth={auth} onOpenDocument={jest.fn()} />);
+  expect(await screen.findByText('Наличните документи още не са готови за анализ')).toBeInTheDocument();
+  expect(screen.getByText('Налични документи').closest('article')).toHaveTextContent('1');
+  expect(screen.getByText('Чакат одобрение').closest('article')).toHaveTextContent('1');
+  expect(screen.getByText('Проверени документи').closest('article')).toHaveTextContent('0');
+  expect(screen.getByRole('link', { name: 'Прегледай наличните документи' })).toHaveAttribute('href', '/documents');
+  expect(screen.queryByRole('link', { name: 'Към качване на документи' })).not.toBeInTheDocument();
 });

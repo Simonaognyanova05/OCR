@@ -50,7 +50,7 @@ services:
       - key: PDF_RENDER_DPI
         value: 200
       - key: PDF_MAX_PAGES
-        value: 5
+        value: 20
       - key: MALWARE_SCAN_COMMAND
         value: clamscan
       - key: MALWARE_SCAN_ARGS

@@ -2,6 +2,7 @@ const Document = require("../models/Document");
 const Contract = require("../models/Contract");
 const ExpenseControlDecision = require("../models/ExpenseControlDecision");
 const { HttpError } = require("../utils/httpError");
+const { Types } = require("mongoose");
 
 function assertTenantScope(companyId) {
   if (!companyId) throw new Error("Tenant companyId is required for expense control access.");
@@ -29,6 +30,29 @@ async function listExpenseControlDecisions(companyId, month, fingerprints) {
   return ExpenseControlDecision.find({ companyId, month, fingerprint: { $in: fingerprints } }).select("fingerprint status note decidedAt").lean();
 }
 
+async function getExpenseControlAvailability(companyId) {
+  assertTenantScope(companyId);
+  // Aggregation does not apply Mongoose's normal ObjectId query casting.
+  const tenantId = new Types.ObjectId(companyId.toString());
+  return Document.aggregate([
+    { $match: { companyId: tenantId } },
+    { $project: {
+      status: 1,
+      dateText: { $cond: [{ $eq: [{ $type: "$data.issueDate" }, "string"] }, "$data.issueDate", null] }
+    } },
+    { $set: { parsedDate: { $dateFromString: { dateString: "$dateText", format: "%Y-%m-%d", onError: null, onNull: null } } } },
+    { $project: {
+      status: 1,
+      month: { $cond: [{ $and: [
+        { $ne: ["$parsedDate", null] },
+        { $regexMatch: { input: { $ifNull: ["$dateText", ""] }, regex: /^(19|20|21)\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/ } },
+        { $eq: [{ $dateToString: { date: "$parsedDate", format: "%Y-%m-%d", onNull: null } }, "$dateText"] }
+      ] }, { $substrBytes: ["$dateText", 0, 7] }, null] }
+    } },
+    { $group: { _id: { month: "$month", status: "$status" }, count: { $sum: 1 } } }
+  ]);
+}
+
 async function saveExpenseControlDecision(companyId, userId, { month, fingerprint, status, note }) {
   assertTenantScope(companyId);
   const query = { companyId, month, fingerprint };
@@ -45,4 +69,4 @@ async function saveExpenseControlDecision(companyId, userId, { month, fingerprin
   return { fingerprint: decision.fingerprint, status: decision.status, note: decision.note, decidedAt: decision.decidedAt };
 }
 
-module.exports = { loadExpenseControlSources, listExpenseControlDecisions, saveExpenseControlDecision };
+module.exports = { loadExpenseControlSources, listExpenseControlDecisions, saveExpenseControlDecision, getExpenseControlAvailability };

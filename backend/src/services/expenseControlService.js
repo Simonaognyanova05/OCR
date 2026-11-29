@@ -1,6 +1,7 @@
 const repository = require("./expenseControlRepository");
 const { analyzeExpenses, summarizeAlerts, normalizeText } = require("./expenseControlRules");
 const { HttpError } = require("../utils/httpError");
+const { summarizeDocumentAvailability } = require("../utils/expenseControlAvailability");
 
 const alertTypes = new Set(["duplicate", "price_increase", "billing_frequency", "expired_contract"]);
 const decisionStatuses = new Set(["open", "confirmed", "dismissed"]);
@@ -63,10 +64,16 @@ async function getExpenseControlAnalysis(month, authContext) {
 
 async function getExpenseControlOverview(query, authContext) {
   validateAlertFilters(query);
-  const { prices, alerts, ...analysis } = await getExpenseControlAnalysis(query.month, authContext);
+  getExpenseControlPeriod(query.month);
+  const [result, availabilityGroups] = await Promise.all([
+    getExpenseControlAnalysis(query.month, authContext),
+    repository.getExpenseControlAvailability(authContext.company._id)
+  ]);
+  const { prices, alerts, ...analysis } = result;
   const filtered = alerts.filter((alert) => (!query.status || alert.status === query.status) && (!query.type || alert.type === query.type));
   const page = paginate(filtered, query);
-  return { ...analysis, alerts: page.values, pagination: page.pagination };
+  return { ...analysis, alerts: page.values, pagination: page.pagination,
+    availability: summarizeDocumentAvailability(availabilityGroups, query.month) };
 }
 
 async function getExpenseControlPrices(query, authContext) {

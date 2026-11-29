@@ -23,6 +23,42 @@ function Amounts({ values }) {
   return values.map(({ currency, amount }) => <span className={styles.amount} key={currency}>{formatMoney(amount, currency)}</span>);
 }
 
+function monthLabel(month) {
+  return new Intl.DateTimeFormat('bg-BG', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${month}-01T00:00:00Z`));
+}
+
+function AvailabilityPanel({ availability, checkedDocuments, onSelectMonth, busy }) {
+  if (!availability) return null;
+  const selected = availability.selectedMonth;
+  const months = selected.totalDocuments > 0 && !availability.months.some((entry) => entry.month === selected.month)
+    ? [selected, ...availability.months] : availability.months;
+  return (
+    <section className={`${styles.panel} ${styles.availability}`} aria-label="Налични документи и статус">
+      <div>
+        <h3>Документи за {monthLabel(selected.month)}</h3>
+        <p>{selected.totalDocuments} налични · {selected.approvedDocuments} одобрени/експортирани · {selected.needsReviewDocuments} чакат одобрение</p>
+        {selected.needsReviewDocuments > 0 && <p>Разпознатите документи влизат в анализа след действие „Одобри документа“. Отвори наличния документ, провери данните и го одобри.</p>}
+        {selected.uploadedDocuments + selected.processingDocuments + selected.failedDocuments > 0 && (
+          <p>Качени без извличане: {selected.uploadedDocuments} · Обработват се: {selected.processingDocuments} · Неуспешни: {selected.failedDocuments}</p>
+        )}
+        {selected.approvedDocuments > checkedDocuments && <p>Част от одобрените записи нямат достатъчни данни за този анализ. Провери типа, доставчика, валутата и положителната крайна сума.</p>}
+        {availability.undated.totalDocuments > 0 && <p>{availability.undated.totalDocuments} документа нямат валидна дата на издаване и не могат да се отнесат към месец.</p>}
+        <Link to="/documents">Прегледай наличните документи</Link>
+      </div>
+      {months.length > 0 && (
+        <label className="field">
+          <span>Месеци с документи</span>
+          <select value={months.some((entry) => entry.month === selected.month) ? selected.month : ''} disabled={busy} onChange={(event) => { if (event.target.value) onSelectMonth(event.target.value); }}>
+            <option value="">Избери месец с данни</option>
+            {months.map((entry) => <option key={entry.month} value={entry.month}>{monthLabel(entry.month)} · {entry.totalDocuments} документа · {entry.approvedDocuments} одобрени</option>)}
+          </select>
+        </label>
+      )}
+    </section>
+  );
+}
+
 function Pagination({ pagination, onChange, disabled }) {
   if (!pagination || pagination.pages < 2) return null;
   return (
@@ -167,7 +203,7 @@ function PriceHistory({ month, token, onOpenDocument }) {
   );
 }
 
-function ExpenseControlWorkspace({ auth, month, onOpenDocument }) {
+function ExpenseControlWorkspace({ auth, month, onOpenDocument, onAvailability, onSelectMonth }) {
   const [data, setData] = useState(null);
   const [filters, setFilters] = useState({ status: '', type: '', page: 1 });
   const [tab, setTab] = useState('alerts');
@@ -184,13 +220,16 @@ function ExpenseControlWorkspace({ auth, month, onOpenDocument }) {
     setError('');
     try {
       const result = await getExpenseControlOverview({ month, ...filters }, auth.token);
-      if (id === requestId.current) setData(result);
+      if (id === requestId.current) {
+        if (onAvailability(result.availability)) return;
+        setData(result);
+      }
     } catch (requestError) {
       if (id === requestId.current) { setError(requestError.message); setData(null); }
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [month, filters, auth.token]);
+  }, [month, filters, auth.token, onAvailability]);
   useEffect(() => {
     load();
     return () => { requestId.current += 1; };
@@ -239,7 +278,12 @@ function ExpenseControlWorkspace({ auth, month, onOpenDocument }) {
       {loading && <p role="status">Анализ на одобрените документи…</p>}
       {data && (
         <>
-          <section className={styles.metrics} aria-label="Месечен финансов контрол">
+          <AvailabilityPanel availability={data.availability} checkedDocuments={data.coverage.checkedDocuments} onSelectMonth={onSelectMonth} busy={loading || saving} />
+          <section className={`${styles.metrics} ${data.availability ? styles.metricsWithAvailability : ''}`} aria-label="Месечен финансов контрол">
+            {data.availability && <>
+              <article><span>Налични документи</span><strong>{data.availability.selectedMonth.totalDocuments}</strong><small>По дата на издаване за избрания месец</small></article>
+              <article><span>Чакат одобрение</span><strong>{data.availability.selectedMonth.needsReviewDocuments}</strong><small>Прегледай и одобри, за да участват в анализа</small></article>
+            </>}
             <article><span>Сигнали за месеца</span><strong>{data.summary.total}</strong><small>{data.summary.open} за проверка · {data.summary.dismissed} отхвърлени</small></article>
             <article><span>Прогнозен финансов ефект</span><strong><Amounts values={data.summary.estimatedExposure} /></strong><small>Без ДДС · без отхвърлените · {data.summary.unquantified} неоценени</small></article>
             <article><span>Проверени документи</span><strong>{data.coverage.checkedDocuments}</strong><small>{data.coverage.historyDocuments} с историята</small></article>
@@ -264,9 +308,17 @@ function ExpenseControlWorkspace({ auth, month, onOpenDocument }) {
               </div>
               {!loading && data.alerts.length === 0 && (
                 <div className={styles.empty}>
-                  <h3>{data.coverage.checkedDocuments === 0 ? 'Все още няма одобрени документи за този месец' : 'Няма сигнали по избраните филтри'}</h3>
-                  <p>{data.coverage.checkedDocuments === 0 ? 'Качи, прегледай и одобри документи, за да започне контролът.' : 'Провери и историята на цените. Липсата на сигнал не означава, че всички разходи са проверени спрямо банкови плащания.'}</p>
-                  {data.coverage.checkedDocuments === 0 && <Link to="/workspace">Към качване на документи</Link>}
+                  <h3>{data.coverage.checkedDocuments === 0
+                    ? data.availability?.selectedMonth.approvedDocuments > 0 ? 'Няма документи с достатъчни данни за анализ'
+                      : data.availability?.selectedMonth.totalDocuments > 0 ? 'Наличните документи още не са готови за анализ'
+                        : 'Все още няма одобрени документи за този месец'
+                    : 'Няма сигнали по избраните филтри'}</h3>
+                  <p>{data.coverage.checkedDocuments === 0
+                    ? data.availability?.totals.totalDocuments > 0 ? 'Провери статуса и датата на наличните документи. За анализа са необходими одобрени данни за избрания месец.'
+                      : 'Качи, прегледай и одобри документи, за да започне контролът.'
+                    : 'Провери и историята на цените. Липсата на сигнал не означава, че всички разходи са проверени спрямо банкови плащания.'}</p>
+                  {data.coverage.checkedDocuments > 0 && data.coverage.historyDocuments === 1 && <p>За сравнение на цени е нужен поне един по-ранен одобрен документ за същия доставчик и артикул.</p>}
+                  {data.coverage.checkedDocuments === 0 && !data.availability?.totals.totalDocuments && <Link to="/workspace">Към качване на документи</Link>}
                 </div>
               )}
               {!loading && data.alerts.map((alert) => <AlertCard key={alert.fingerprint} alert={alert} busy={saving} onDecision={decide} onOpenDocument={openDocument} />)}
@@ -281,13 +333,32 @@ function ExpenseControlWorkspace({ auth, month, onOpenDocument }) {
 
 function ExpenseControlPage({ auth, onOpenDocument }) {
   const [month, setMonth] = useState(getCurrentMonthValue);
+  const [periodNotice, setPeriodNotice] = useState('');
+  const canSuggestMonth = useRef(true);
+  const handleAvailability = useCallback((availability) => {
+    if (!availability || !canSuggestMonth.current) return false;
+    canSuggestMonth.current = false;
+    if (availability.suggestedMonth && availability.suggestedMonth !== month) {
+      setPeriodNotice(`Показваме ${monthLabel(availability.suggestedMonth)}, защото в начално избрания месец няма документи по дата на издаване.`);
+      setMonth(availability.suggestedMonth);
+      return true;
+    }
+    return false;
+  }, [month]);
+
+  function selectMonth(value) {
+    canSuggestMonth.current = false;
+    setPeriodNotice('');
+    setMonth(value);
+  }
   return (
     <div className={styles.root}>
       <section className="page-hero">
         <div><p className="eyebrow">Centche · Финансов контролер</p><h2>Контрол на разходите</h2><p>Открий необичайни разходи и провери документите, които ги доказват.</p></div>
-        <label className="field"><span>Месец за анализ</span><input type="month" min="1900-01" max="2199-12" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); }} /></label>
+        <label className="field"><span>Месец за анализ</span><input type="month" min="1900-01" max="2199-12" value={month} onChange={(event) => { if (event.target.value) selectMonth(event.target.value); }} /></label>
       </section>
-      <ExpenseControlWorkspace key={`${month}-${auth.token}`} auth={auth} month={month} onOpenDocument={onOpenDocument} />
+      {periodNotice && <p className="notice" role="status">{periodNotice}</p>}
+      <ExpenseControlWorkspace key={`${month}-${auth.token}`} auth={auth} month={month} onOpenDocument={onOpenDocument} onAvailability={handleAvailability} onSelectMonth={selectMonth} />
     </div>
   );
 }

@@ -49,6 +49,7 @@ test("expense control API enforces live roles, tenant scoping and evidence-backe
   const stub = (object, key, value) => { const old = object[key]; original.push(() => { object[key] = old; }); object[key] = value; };
   let role = "owner";
   let queries = 0;
+  let availabilityQueries = 0;
   let overflow = false;
   const decisions = new Map();
   const documents = [invoice("old-a", companyA, "2026-10-10", 10), invoice("new-a", companyA, "2026-11-10", 12),
@@ -62,8 +63,21 @@ test("expense control API enforces live roles, tenant scoping and evidence-backe
     assert.deepEqual(query.status, { $in: ["approved", "exported"] });
     assert.deepEqual(query["data.issueDate"], { $gte: "2025-11-01", $lte: "2026-11-30" });
     const chain = { select(selection) { assert.ok(!/personalName|egn|storedFile/.test(selection)); return chain; }, sort() { return chain; }, limit(limit) { assert.equal(limit, 10001); return chain; },
-      async lean() { return overflow ? Array(10001).fill(documents[0]) : documents.filter((document) => document.companyId === query.companyId); } };
+      async lean() { return overflow ? Array(10001).fill(documents[0]) : documents.filter((document) => document.companyId === query.companyId && query.status.$in.includes(document.status)); } };
     return chain;
+  });
+  stub(Document, "aggregate", async (pipeline) => {
+    availabilityQueries += 1;
+    const tenantId = pipeline[0].$match.companyId.toString();
+    assert.ok([companyA, companyB].includes(tenantId));
+    const groups = new Map();
+    for (const document of documents.filter((entry) => entry.companyId === tenantId)) {
+      const month = document.data?.issueDate?.slice(0, 7) || null;
+      const key = `${month}:${document.status}`;
+      if (!groups.has(key)) groups.set(key, { _id: { month, status: document.status }, count: 0 });
+      groups.get(key).count += 1;
+    }
+    return [...groups.values()];
   });
   stub(Contract, "find", (query) => {
     assert.ok([companyA, companyB].includes(query.companyId));
@@ -99,6 +113,7 @@ test("expense control API enforces live roles, tenant scoping and evidence-backe
     }
     assert.equal((await request(server, `${root}/decisions/${"a".repeat(64)}`, null, { month: "2026-11", status: "confirmed" }, "PUT")).status, 401);
     assert.equal(queries, 0);
+    assert.equal(availabilityQueries, 0);
   });
   await t.test("owner can analyze own company, ignoring supplied company identifiers", async () => {
     const response = await request(server, `${root}?month=2026-11&companyId=${companyB}&limit=10000`, tokenA);
@@ -108,6 +123,8 @@ test("expense control API enforces live roles, tenant scoping and evidence-backe
     assert.equal(response.body.alerts.length, 1);
     assert.equal(response.body.pagination.limit, 100);
     assert.equal(response.body.alerts[0].estimatedAmount, 20);
+    assert.equal(response.body.availability.totals.totalDocuments, 2);
+    assert.equal(response.body.availability.selectedMonth.totalDocuments, 1);
     fingerprint = response.body.alerts[0].fingerprint;
     assert.doesNotMatch(JSON.stringify(response.body), /new-b|old-b|Private Person|private\.pdf|"egn"/);
   });
@@ -156,11 +173,13 @@ test("expense control API enforces live roles, tenant scoping and evidence-backe
   await t.test("employee role from live membership denies access despite owner token claim", async () => {
     role = "employee";
     const before = queries;
+    const availabilityBefore = availabilityQueries;
     for (const suffix of ["?month=2026-11", "/prices?month=2026-11", "/report/pdf?month=2026-11"]) {
       assert.equal((await request(server, `${root}${suffix}`, tokenA)).status, 403);
     }
     assert.equal((await request(server, `${root}/decisions/${fingerprint}`, tokenA, { month: "2026-11", status: "open" }, "PUT")).status, 403);
     assert.equal(queries, before);
+    assert.equal(availabilityQueries, availabilityBefore);
     role = "accountant";
     assert.equal((await request(server, `${root}?month=2026-11`, tokenA)).status, 200);
     role = "owner";
@@ -190,11 +209,31 @@ test("expense control API enforces live roles, tenant scoping and evidence-backe
     assert.equal((await request(server, `${root}?month=2026-11`, tokenA)).status, 422);
     overflow = false;
   });
+  await t.test("an August document awaiting approval explains November zeros without entering financial totals", async () => {
+    const current = documents.find((document) => document._id === "new-a");
+    const previousStatus = current.status;
+    const previousDate = current.data.issueDate;
+    try {
+      current.status = "needs_review";
+      current.data.issueDate = "2026-08-13";
+      const response = await request(server, `${root}?month=2026-11`, tokenA);
+      assert.equal(response.status, 200);
+      assert.equal(response.body.coverage.checkedDocuments, 0);
+      assert.equal(response.body.availability.totals.needsReviewDocuments, 1);
+      assert.equal(response.body.availability.months.find((entry) => entry.month === "2026-08").needsReviewDocuments, 1);
+      assert.equal(response.body.availability.suggestedMonth, "2026-10");
+      assert.deepEqual(response.body.summary.estimatedExposure, []);
+    } finally {
+      current.status = previousStatus;
+      current.data.issueDate = previousDate;
+    }
+  });
 });
 
 test("expense control repositories reject unscoped access and decisions have a tenant-aware unique index", async () => {
   await assert.rejects(() => repository.loadExpenseControlSources(null, {}), /companyId is required/);
   await assert.rejects(() => repository.listExpenseControlDecisions(null, "2026-11", []), /companyId is required/);
   await assert.rejects(() => repository.saveExpenseControlDecision(null, userId, {}), /companyId is required/);
+  await assert.rejects(() => repository.getExpenseControlAvailability(null), /companyId is required/);
   assert.ok(Decision.schema.indexes().some(([fields, options]) => fields.companyId === 1 && fields.month === 1 && fields.fingerprint === 1 && options.unique));
 });

@@ -79,7 +79,11 @@ function ExpenseResult({
   const visibleWarningCodes = (extracted?.warnings || []).filter((warning) => !reviewReasonCodes.has(warning));
   const reviewMessages = [
     ...warnings,
-    ...(extracted?.reviewReasons || []).map((reason) => reviewReasonLabels[reason] || reason)
+    ...(extracted?.reviewReasons || []).filter((reason) => reason !== 'currency_missing' || !extracted.currency).map((reason) => (
+      reason === 'currency_missing' && extracted.currencySymbol === '$'
+        ? 'Потвърди валутата: в документа е изписано само $. Избери кода в полето „Валута“.'
+        : reviewReasonLabels[reason] || reason
+    ))
   ].filter(Boolean);
 
   return (
@@ -115,6 +119,14 @@ function ExpenseResult({
           </div>
         )}
 
+        {extracted.amountReconciliation?.method === 'zero_vat_subtotal_shipping' && (
+          <div className="notice">
+            <strong>Сумите са съгласувани с оригиналния документ.</strong>
+            <div>Междинна сума {extracted.amountReconciliation.subtotalAmount} + доставка {extracted.amountReconciliation.shippingAmount} = {extracted.amountReconciliation.totalAmount}.</div>
+            <div>Проверени са {extracted.amountReconciliation.sourceRowCount} реда с видима ставка 0%. Сума без ДДС: {extracted.netAmount}; ДДС: {extracted.vatAmount}.</div>
+          </div>
+        )}
+
         <div className="edit-form review-fields">
           <Field label="Дата" path="issueDate" type="date" draft={draft} onChange={onUpdateDraft} />
           <Field label="Доставчик" path="supplierName" draft={draft} onChange={onUpdateDraft} />
@@ -124,7 +136,7 @@ function ExpenseResult({
           <SelectField label="Начин на плащане" path="paymentMethod" draft={draft} onChange={onUpdateDraft} options={['cash', 'card', 'bank_transfer', 'unknown']} labels={paymentMethodLabels} />
           <Field label="Категория" path="category" draft={draft} onChange={onUpdateDraft} />
           <Field label="Сума без ДДС" path="netAmount" type="number" draft={draft} onChange={onUpdateDraft} />
-          <Field label="Валута" path="currency" draft={draft} onChange={onUpdateDraft} />
+          <SelectField label="Валута" path="currency" draft={draft} onChange={onUpdateDraft} options={['BGN', 'EUR', 'USD']} labels={{ BGN: 'BGN — български лев', EUR: 'EUR — евро', USD: 'USD — американски долар' }} />
         </div>
 
         {draft.items?.length > 0 && (

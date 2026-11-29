@@ -3,7 +3,7 @@ const fs = require("node:fs/promises");
 const { config } = require("../config/env");
 const { HttpError } = require("../utils/httpError");
 const { ocrMimeTypes } = require("../middleware/uploadMiddleware");
-const { cleanupPdfConversionOutput, convertPdfToImages } = require("./pdfConversionService");
+const { cleanupPdfConversionOutput, preparePdfForOcr } = require("./pdfConversionService");
 const { extractExpenseDocumentFromImages } = require("./ocrService");
 const { countCompanyContractsThisMonth } = require("./contractRepository");
 const { addWarning, applyReviewRules } = require("./reviewService");
@@ -80,13 +80,13 @@ async function uploadDocumentOnly(file, authContext) {
   return createUploadedDocument(buildFilePayload(file, authContext));
 }
 
-async function getOcrImagePaths(file) {
+async function getOcrInput(file) {
   if (file.mimetype === "application/pdf") {
-    return convertPdfToImages(file.path);
+    return preparePdfForOcr(file.path);
   }
 
   if (ocrMimeTypes.has(file.mimetype)) {
-    return [file.path];
+    return { imagePaths: [file.path], pageTexts: [] };
   }
 
   throw new HttpError(400, "OCR обработката поддържа PDF, JPG и PNG.");
@@ -116,9 +116,9 @@ async function extractDocument(file, authContext) {
     });
 
     const extracted = await runWithExtractionSlot(async () => {
-      const imagePaths = await getOcrImagePaths(file);
+      const { imagePaths, pageTexts } = await getOcrInput(file);
       return applyAutomaticChecks(
-        await extractExpenseDocumentFromImages(imagePaths),
+        await extractExpenseDocumentFromImages(imagePaths, { pageTexts }),
         authContext,
         uploadedDocument.id
       );
@@ -153,9 +153,9 @@ async function extractPublicDemoDocument(file) {
 
   try {
     const extracted = await runWithExtractionSlot(async () => {
-      const imagePaths = await getOcrImagePaths(file);
+      const { imagePaths, pageTexts } = await getOcrInput(file);
       cleanupPaths.push(...imagePaths);
-      return applyReviewRules(await extractExpenseDocumentFromImages(imagePaths));
+      return applyReviewRules(await extractExpenseDocumentFromImages(imagePaths, { pageTexts }));
     });
 
     return {

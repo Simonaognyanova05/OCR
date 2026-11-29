@@ -69,7 +69,7 @@ function sanitizeItems(value) {
 }
 
 function sanitizeDocumentDataForStorage(documentData) {
-  return {
+  const sanitized = {
     documentType: sanitizeEnum(documentData?.documentType, documentTypes),
     documentNumber: sanitizeNullableText(documentData?.documentNumber),
     issueDate: sanitizeNullableText(documentData?.issueDate),
@@ -83,6 +83,7 @@ function sanitizeDocumentDataForStorage(documentData) {
     vatAmount: sanitizeNullableNumber(documentData?.vatAmount),
     netAmount: sanitizeNullableNumber(documentData?.netAmount),
     currency: sanitizeEnum(documentData?.currency, currencies),
+    currencySymbol: ["$", "€", "£"].includes(documentData?.currencySymbol) ? documentData.currencySymbol : null,
     paymentMethod: sanitizeEnum(documentData?.paymentMethod, paymentMethods),
     category: sanitizeNullableText(documentData?.category, { nullIfGarbled: true }),
     items: sanitizeItems(documentData?.items),
@@ -91,6 +92,23 @@ function sanitizeDocumentDataForStorage(documentData) {
     reviewReasons: sanitizeStringArray(documentData?.reviewReasons),
     warnings: sanitizeStringArray(documentData?.warnings)
   };
+  const evidence = documentData?.amountReconciliation;
+  const subtotal = sanitizeNullableNumber(evidence?.subtotalAmount);
+  const shipping = sanitizeNullableNumber(evidence?.shippingAmount);
+  const total = sanitizeNullableNumber(evidence?.totalAmount);
+  const rows = evidence?.sourceRowCount;
+  sanitized.amountReconciliation = evidence?.method === "zero_vat_subtotal_shipping"
+    && subtotal !== null && subtotal >= 0 && shipping !== null && shipping >= 0 && total !== null && total > 0
+    && Math.abs(subtotal + shipping - total) < 0.005 && sanitized.vatAmount === 0
+    && sanitized.netAmount === total && sanitized.totalAmount === total
+    && Number.isSafeInteger(rows) && rows > 0 && rows <= 50000
+    && rows === sanitized.items.length && sanitized.items.every((item) => item.vatRate === 0
+      && item.quantity > 0 && item.unitPrice > 0 && item.totalPrice > 0
+      && Math.abs(item.quantity * item.unitPrice - item.totalPrice) <= 0.02)
+    && Math.abs(sanitized.items.reduce((sum, item) => sum + item.totalPrice, 0) - subtotal) < 0.005
+    ? { method: evidence.method, subtotalAmount: subtotal, shippingAmount: shipping, totalAmount: total, sourceRowCount: rows }
+    : null;
+  return sanitized;
 }
 
 module.exports = {
