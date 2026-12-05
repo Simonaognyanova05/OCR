@@ -28,7 +28,7 @@ const primaryItems = [
 ];
 
 const documentItems = [
-  { to: '/documents', label: 'Фактури и бележки', mobileLabel: 'Фактури', icon: 'files' },
+  { to: '/documents', label: 'Документи', mobileLabel: 'Документи', icon: 'files' },
   { to: '/contracts', label: 'Договори', mobileLabel: 'Договори', icon: 'contract' },
 ];
 

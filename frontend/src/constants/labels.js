@@ -21,6 +21,9 @@ export const reviewReasonLabels = {
   payment_method_unknown: 'Начинът на плащане трябва да бъде потвърден',
   low_confidence: 'Ниска увереност при разчитане',
   unclear_image: 'Документът не е достатъчно ясен',
+  automotive_date_missing: 'Липсва дата на автосервизния документ',
+  automotive_customer_missing: 'Липсва клиент',
+  automotive_vin_missing: 'Липсва VIN',
 };
 
 export const warningLabels = {
@@ -35,6 +38,9 @@ export const warningLabels = {
 export const documentTypeLabels = {
   invoice: 'Фактура',
   receipt: 'Касова бележка',
+  service_protocol: 'Сервизен протокол',
+  handover_protocol: 'Приемо-предавателен протокол',
+  warranty_card: 'Гаранционна карта',
 };
 
 export const documentStatusLabels = {

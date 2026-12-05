@@ -18,12 +18,18 @@ const expenseDocumentSchema = {
     "paymentMethod",
     "category",
     "items",
+    "vin",
+    "registrationNumber",
+    "customerName",
+    "odometerKm",
+    "repairs",
+    "parts",
     "confidence"
   ],
   properties: {
     documentType: {
       type: ["string", "null"],
-      enum: ["invoice", "receipt", null]
+      enum: ["invoice", "receipt", "service_protocol", "handover_protocol", "warranty_card", null]
     },
     documentNumber: { type: ["string", "null"] },
     issueDate: {
@@ -71,6 +77,27 @@ const expenseDocumentSchema = {
           unit: { type: ["string", "null"], description: "Visible unit of measure; null when absent, do not infer." },
           priceBasis: { type: "string", enum: ["net", "gross", "unknown"], description: "Whether unitPrice and totalPrice exclude VAT, include VAT, or are unclear." },
           vatRate: { type: ["number", "null"], description: "Explicit line VAT percentage, e.g. 20, 9 or 0. Null when not evidenced." }
+        }
+      }
+    },
+    vin: { type: ["string", "null"] },
+    registrationNumber: { type: ["string", "null"] },
+    customerName: { type: ["string", "null"] },
+    odometerKm: { type: ["number", "null"] },
+    repairs: { type: "array", items: { type: "string" } },
+    parts: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "partNumber", "quantity", "unit", "unitPrice", "totalPrice"],
+        properties: {
+          name: { type: "string" },
+          partNumber: { type: ["string", "null"] },
+          quantity: { type: ["number", "null"] },
+          unit: { type: ["string", "null"] },
+          unitPrice: { type: ["number", "null"] },
+          totalPrice: { type: ["number", "null"] }
         }
       }
     },

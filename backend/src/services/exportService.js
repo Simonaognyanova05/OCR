@@ -35,6 +35,9 @@ function assertDocumentExportable(document) {
 const documentTypeLabels = {
   invoice: "Фактура",
   receipt: "Касова бележка",
+  service_protocol: "Сервизен протокол",
+  handover_protocol: "Приемо-предавателен протокол",
+  warranty_card: "Гаранционна карта",
   other: "Друг документ"
 };
 
@@ -245,6 +248,14 @@ function getWarningLabel(warning) {
 }
 
 function getItems(data) {
+  if (["service_protocol", "handover_protocol", "warranty_card"].includes(data.documentType)) {
+    return (data.parts || []).map((part) => ({
+      name: part.partNumber ? `${part.name} (${part.partNumber})` : part.name,
+      quantity: part.quantity,
+      unitPrice: part.unitPrice,
+      totalPrice: part.totalPrice
+    }));
+  }
   if (Array.isArray(data.items)) {
     return data.items;
   }
@@ -264,6 +275,11 @@ function getSummaryRows(document) {
     ["Тип документ", getDocumentTypeLabel(getDataValue(data, "documentType", "document_type"))],
     ["Номер на документ", getDataValue(data, "documentNumber", "document_number")],
     ["Дата на издаване", getDataValue(data, "issueDate", "issue_date")],
+    ["VIN", data.vin],
+    ["Регистрационен номер", data.registrationNumber],
+    ["Клиент", data.customerName],
+    ["Километри", data.odometerKm],
+    ["Извършени ремонти", (data.repairs || []).join("; ")],
     ["Доставчик", getDataValue(data, "supplierName", "supplier.name")],
     ["ДДС номер доставчик", getDataValue(data, "supplierVatNumber", "supplier.vat_id")],
     ["Получател", getDataValue(data, "recipientName", "recipient.name")],

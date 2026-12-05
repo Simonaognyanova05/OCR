@@ -22,6 +22,14 @@ const {
 } = require("./documentRepository");
 
 let activeExtractionJobs = 0;
+const automotiveDocumentTypes = new Set(["service_protocol", "handover_protocol", "warranty_card"]);
+
+async function resolveDocumentType(documentType, file) {
+  if (!documentType) return null;
+  if (automotiveDocumentTypes.has(documentType)) return documentType;
+  if (file?.path) await fs.unlink(file.path).catch(() => {});
+  throw new HttpError(400, "Невалиден тип автосервизен документ.");
+}
 
 async function runWithExtractionSlot(work) {
   if (activeExtractionJobs >= config.ocrMaxConcurrentJobs) {
@@ -71,13 +79,14 @@ async function assertDocumentLimit(authContext) {
   }
 }
 
-async function uploadDocumentOnly(file, authContext) {
+async function uploadDocumentOnly(file, authContext, requestedDocumentType) {
   if (!file) {
     throw new HttpError(400, "Липсва файл. Изпрати multipart/form-data с поле document.");
   }
 
+  const documentType = await resolveDocumentType(requestedDocumentType, file);
   await assertDocumentLimit(authContext);
-  return createUploadedDocument(buildFilePayload(file, authContext));
+  return createUploadedDocument({ ...buildFilePayload(file, authContext), document_type: documentType });
 }
 
 async function getOcrInput(file) {
@@ -98,13 +107,14 @@ async function cleanupFiles(filePaths) {
   );
 }
 
-async function extractDocument(file, authContext) {
+async function extractDocument(file, authContext, requestedDocumentType) {
   if (!file) {
     throw new HttpError(400, "Липсва файл. Изпрати multipart/form-data с поле document.");
   }
 
+  const documentType = await resolveDocumentType(requestedDocumentType, file);
   await assertDocumentLimit(authContext);
-  const uploadedDocument = await createUploadedDocument(buildFilePayload(file, authContext));
+  const uploadedDocument = await createUploadedDocument({ ...buildFilePayload(file, authContext), document_type: documentType });
 
   try {
     await updateDocumentStatus(uploadedDocument.id, authContext.company._id, "processing", {
@@ -117,8 +127,10 @@ async function extractDocument(file, authContext) {
 
     const extracted = await runWithExtractionSlot(async () => {
       const { imagePaths, pageTexts } = await getOcrInput(file);
+      const extracted = await extractExpenseDocumentFromImages(imagePaths, { pageTexts, documentType });
+      if (documentType) extracted.documentType = documentType;
       return applyAutomaticChecks(
-        await extractExpenseDocumentFromImages(imagePaths, { pageTexts }),
+        extracted,
         authContext,
         uploadedDocument.id
       );
@@ -304,7 +316,11 @@ async function saveReviewedDocument(documentId, data, authContext) {
     throw new HttpError(400, "Липсват прегледани данни за документа.");
   }
 
-  const reviewedData = await applyAutomaticChecks(data, authContext, documentId);
+  const existing = await findDocumentById(documentId, authContext.company._id);
+  const submittedData = automotiveDocumentTypes.has(existing.document_type)
+    ? { ...data, documentType: existing.document_type }
+    : data;
+  const reviewedData = await applyAutomaticChecks(submittedData, authContext, documentId);
   return updateReviewedDocument(documentId, reviewedData, authContext.company._id);
 }
 
@@ -313,7 +329,11 @@ async function approveDocument(documentId, data, authContext) {
     throw new HttpError(400, "Липсват данни за одобряване.");
   }
 
-  const reviewedData = await applyAutomaticChecks(data, authContext, documentId);
+  const existing = await findDocumentById(documentId, authContext.company._id);
+  const submittedData = automotiveDocumentTypes.has(existing.document_type)
+    ? { ...data, documentType: existing.document_type }
+    : data;
+  const reviewedData = await applyAutomaticChecks(submittedData, authContext, documentId);
   if (reviewedData.needsReview) {
     throw new HttpError(400, "Документът все още има липсващи или рискови полета и не може да бъде одобрен.");
   }

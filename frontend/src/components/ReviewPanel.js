@@ -176,6 +176,67 @@ function ExpenseResult({
   );
 }
 
+function AutomotiveResult({ draft, onApprove, onSaveReview, onUpdateDraft, result, saving, token }) {
+  return (
+    <div className="review-layout">
+      <section className="preview-panel">
+        <h3>Оригинален документ</h3>
+        <DocumentPreview result={result} token={token} />
+      </section>
+      <section className="fields-panel">
+        <div className="summary-grid">
+          <div><span>Статус</span><strong>{result?.status || '-'}</strong></div>
+          <div><span>Тип</span><strong>{documentTypeLabels[draft.documentType] || '-'}</strong></div>
+          <div><span>Клиент</span><strong>{draft.customerName || '-'}</strong></div>
+          <div><span>Автомобил</span><strong>{draft.registrationNumber || draft.vin || '-'}</strong></div>
+        </div>
+        {draft.needsReview && (
+          <div className="review-box">
+            {(draft.reviewReasons || []).map((reason) => <div key={reason}>! {reviewReasonLabels[reason] || reason}</div>)}
+          </div>
+        )}
+        <div className="edit-form review-fields">
+          <Field label="Дата" path="issueDate" type="date" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Номер на документа" path="documentNumber" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Клиент" path="customerName" draft={draft} onChange={onUpdateDraft} />
+          <Field label="VIN" path="vin" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Регистрационен номер" path="registrationNumber" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Километри" path="odometerKm" type="number" draft={draft} onChange={onUpdateDraft} />
+        </div>
+        <details open>
+          <summary>Извършени ремонти ({draft.repairs?.length || 0})</summary>
+          {(draft.repairs || []).map((_, index) => (
+            <Field key={index} label={`Ремонт ${index + 1}`} path={`repairs.${index}`} draft={draft} onChange={onUpdateDraft} />
+          ))}
+          {!draft.repairs?.length && <p className="empty">Не са разпознати ремонти.</p>}
+        </details>
+        <details open>
+          <summary>Използвани части ({draft.parts?.length || 0})</summary>
+          {(draft.parts || []).map((part, index) => (
+            <fieldset key={index}>
+              <legend>Част {index + 1}</legend>
+              <div className="edit-form review-fields">
+                <Field label="Наименование" path={`parts.${index}.name`} draft={draft} onChange={onUpdateDraft} />
+                <Field label="Каталожен номер" path={`parts.${index}.partNumber`} draft={draft} onChange={onUpdateDraft} />
+                <Field label="Количество" path={`parts.${index}.quantity`} type="number" draft={draft} onChange={onUpdateDraft} />
+                <Field label="Мерна единица" path={`parts.${index}.unit`} draft={draft} onChange={onUpdateDraft} />
+                <Field label="Ед. цена" path={`parts.${index}.unitPrice`} type="number" draft={draft} onChange={onUpdateDraft} />
+                <Field label="Стойност" path={`parts.${index}.totalPrice`} type="number" draft={draft} onChange={onUpdateDraft} />
+              </div>
+            </fieldset>
+          ))}
+          {!draft.parts?.length && <p className="empty">Не са разпознати части.</p>}
+        </details>
+        <div className="actions">
+          <button type="button" className="secondary-button" onClick={onSaveReview} disabled={saving}>Запази корекциите</button>
+          <button type="button" onClick={onApprove} disabled={saving}>Одобри документа</button>
+        </div>
+        <details><summary>JSON резултат</summary><pre>{JSON.stringify(result, null, 2)}</pre></details>
+      </section>
+    </div>
+  );
+}
+
 function ReviewPanel({
   draft,
   onApprove,
@@ -187,6 +248,7 @@ function ReviewPanel({
   token,
 }) {
   const isContract = result?.file_endpoint?.startsWith('/api/contracts/');
+  const isAutomotive = ['service_protocol', 'handover_protocol', 'warranty_card'].includes(draft?.documentType);
 
   return (
     <section className={`${styles.moduleRoot} result-panel`}>
@@ -194,6 +256,8 @@ function ReviewPanel({
       {draft ? (
         isContract ? (
           <ContractResult draft={draft} result={result} token={token} />
+        ) : isAutomotive ? (
+          <AutomotiveResult draft={draft} onApprove={onApprove} onSaveReview={onSaveReview} onUpdateDraft={onUpdateDraft} result={result} saving={saving} token={token} />
         ) : (
           <ExpenseResult
             draft={draft}

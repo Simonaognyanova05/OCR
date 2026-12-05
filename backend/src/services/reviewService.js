@@ -147,6 +147,20 @@ function applyReviewRules(documentData) {
     })
   };
 
+  if (["service_protocol", "handover_protocol", "warranty_card"].includes(cleanedDocumentData.documentType)) {
+    if (!cleanedDocumentData.issueDate) reviewReasons.add("automotive_date_missing");
+    else if (!isValidIsoDate(cleanedDocumentData.issueDate)) reviewReasons.add("invalid_issue_date");
+    if (!cleanedDocumentData.customerName) reviewReasons.add("automotive_customer_missing");
+    if (!cleanedDocumentData.vin) reviewReasons.add("automotive_vin_missing");
+    if (cleanedDocumentData.confidence < 0.75) reviewReasons.add("low_confidence");
+    return {
+      ...cleanedDocumentData,
+      needsReview: reviewReasons.size > 0,
+      reviewReasons: [...reviewReasons],
+      warnings
+    };
+  }
+
   for (const [path, reason] of requiredAccountingFields) {
     const value = getValue(cleanedDocumentData, path);
 

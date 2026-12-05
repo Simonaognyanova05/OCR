@@ -30,6 +30,7 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
   const navigate = useNavigate();
   const [file, setFile] = useState(null);
   const [documentKind, setDocumentKind] = useState('expense');
+  const [automotiveDocumentType, setAutomotiveDocumentType] = useState('service_protocol');
   const [dragActive, setDragActive] = useState(false);
   const [result, setResult] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -158,12 +159,14 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
     try {
       const data = documentKind === 'contract'
         ? await extractContract(file, auth.token)
-        : await extractDocument(file, auth.token);
+        : await extractDocument(file, auth.token, documentKind === 'automotive' ? automotiveDocumentType : undefined);
       setResult(data);
       setDraft(data.data);
       setNotice(documentKind === 'contract'
         ? 'Договорът е качен, разпознат и записан.'
-        : 'Данните са извлечени. Прегледай и одобри документа.');
+        : documentKind === 'automotive'
+          ? 'Автосервизният документ е разпознат. Провери данните и одобри документа.'
+          : 'Данните са извлечени. Прегледай и одобри документа.');
       navigate('/workspace');
       refreshBusinessData();
     } catch (requestError) {
@@ -192,7 +195,7 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
     try {
       const data = documentKind === 'contract'
         ? await uploadContract(file, auth.token)
-        : await uploadDocument(file, auth.token);
+        : await uploadDocument(file, auth.token, documentKind === 'automotive' ? automotiveDocumentType : undefined);
       setResult(data);
       setNotice(documentKind === 'contract'
         ? 'Договорът е качен със статус uploaded.'
@@ -346,6 +349,7 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
             <WorkspacePage
               dragActive={dragActive}
               documentKind={documentKind}
+              automotiveDocumentType={automotiveDocumentType}
               draft={draft}
               error={error}
               file={file}
@@ -354,6 +358,7 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
               onApprove={handleApproveDocument}
               onDownloadExport={handleDownloadExport}
               onDocumentKindChange={setDocumentKind}
+              onAutomotiveDocumentTypeChange={setAutomotiveDocumentType}
               onDragLeave={() => setDragActive(false)}
               onDragOver={handleDragOver}
               onDrop={handleDrop}
