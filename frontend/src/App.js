@@ -31,6 +31,7 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
   const [file, setFile] = useState(null);
   const [documentKind, setDocumentKind] = useState('expense');
   const [automotiveDocumentType, setAutomotiveDocumentType] = useState('service_protocol');
+  const [constructionDocumentType, setConstructionDocumentType] = useState('construction_estimate');
   const [dragActive, setDragActive] = useState(false);
   const [result, setResult] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -159,13 +160,17 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
     try {
       const data = documentKind === 'contract'
         ? await extractContract(file, auth.token)
-        : await extractDocument(file, auth.token, documentKind === 'automotive' ? automotiveDocumentType : undefined);
+        : await extractDocument(file, auth.token, documentKind === 'automotive'
+          ? automotiveDocumentType
+          : documentKind === 'construction' ? constructionDocumentType : undefined);
       setResult(data);
       setDraft(data.data);
       setNotice(documentKind === 'contract'
         ? 'Договорът е качен, разпознат и записан.'
         : documentKind === 'automotive'
           ? 'Автосервизният документ е разпознат. Провери данните и одобри документа.'
+          : documentKind === 'construction'
+            ? 'Строителният документ е разпознат. Провери позициите и сроковете.'
           : 'Данните са извлечени. Прегледай и одобри документа.');
       navigate('/workspace');
       refreshBusinessData();
@@ -195,7 +200,9 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
     try {
       const data = documentKind === 'contract'
         ? await uploadContract(file, auth.token)
-        : await uploadDocument(file, auth.token, documentKind === 'automotive' ? automotiveDocumentType : undefined);
+        : await uploadDocument(file, auth.token, documentKind === 'automotive'
+          ? automotiveDocumentType
+          : documentKind === 'construction' ? constructionDocumentType : undefined);
       setResult(data);
       setNotice(documentKind === 'contract'
         ? 'Договорът е качен със статус uploaded.'
@@ -350,6 +357,7 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
               dragActive={dragActive}
               documentKind={documentKind}
               automotiveDocumentType={automotiveDocumentType}
+              constructionDocumentType={constructionDocumentType}
               draft={draft}
               error={error}
               file={file}
@@ -359,6 +367,7 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
               onDownloadExport={handleDownloadExport}
               onDocumentKindChange={setDocumentKind}
               onAutomotiveDocumentTypeChange={setAutomotiveDocumentType}
+              onConstructionDocumentTypeChange={setConstructionDocumentType}
               onDragLeave={() => setDragActive(false)}
               onDragOver={handleDragOver}
               onDrop={handleDrop}

@@ -38,6 +38,10 @@ const documentTypeLabels = {
   service_protocol: "Сервизен протокол",
   handover_protocol: "Приемо-предавателен протокол",
   warranty_card: "Гаранционна карта",
+  construction_estimate: "Количествено-стойностна сметка",
+  construction_act: "Строителен акт",
+  construction_offer: "Строителна оферта",
+  construction_protocol: "Строителен протокол",
   other: "Друг документ"
 };
 
@@ -248,6 +252,14 @@ function getWarningLabel(warning) {
 }
 
 function getItems(data) {
+  if (["construction_estimate", "construction_act", "construction_offer", "construction_protocol"].includes(data.documentType)) {
+    return (data.materials || []).map((material) => ({
+      name: material.name,
+      quantity: material.quantity,
+      unitPrice: material.unitPrice,
+      totalPrice: material.totalPrice
+    }));
+  }
   if (["service_protocol", "handover_protocol", "warranty_card"].includes(data.documentType)) {
     return (data.parts || []).map((part) => ({
       name: part.partNumber ? `${part.name} (${part.partNumber})` : part.name,
@@ -280,6 +292,11 @@ function getSummaryRows(document) {
     ["Клиент", data.customerName],
     ["Километри", data.odometerKm],
     ["Извършени ремонти", (data.repairs || []).join("; ")],
+    ["Начална дата", data.startDate],
+    ["Крайна дата", data.endDate],
+    ["Продължителност (дни)", data.durationDays],
+    ["Общ срок", data.scheduleDescription],
+    ["Междинни срокове", (data.deadlines || []).map((deadline) => [deadline.name, deadline.date, deadline.description].filter(Boolean).join(": ")).join("; ")],
     ["Доставчик", getDataValue(data, "supplierName", "supplier.name")],
     ["ДДС номер доставчик", getDataValue(data, "supplierVatNumber", "supplier.vat_id")],
     ["Получател", getDataValue(data, "recipientName", "recipient.name")],

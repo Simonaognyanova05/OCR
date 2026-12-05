@@ -6,6 +6,7 @@ function WorkspacePage({
   dragActive,
   documentKind,
   automotiveDocumentType,
+  constructionDocumentType,
   draft,
   error,
   file,
@@ -14,6 +15,7 @@ function WorkspacePage({
   onApprove,
   onDocumentKindChange,
   onAutomotiveDocumentTypeChange,
+  onConstructionDocumentTypeChange,
   onDownloadExport,
   onDragLeave,
   onDragOver,
@@ -42,6 +44,7 @@ function WorkspacePage({
         <UploadPanel
           documentKind={documentKind}
           automotiveDocumentType={automotiveDocumentType}
+          constructionDocumentType={constructionDocumentType}
           dragActive={dragActive}
           error={error}
           file={file}
@@ -49,6 +52,7 @@ function WorkspacePage({
           notice={notice}
           onDocumentKindChange={onDocumentKindChange}
           onAutomotiveDocumentTypeChange={onAutomotiveDocumentTypeChange}
+          onConstructionDocumentTypeChange={onConstructionDocumentTypeChange}
           onDownloadExport={onDownloadExport}
           onDragLeave={onDragLeave}
           onDragOver={onDragOver}

@@ -24,12 +24,18 @@ const expenseDocumentSchema = {
     "odometerKm",
     "repairs",
     "parts",
+    "materials",
+    "startDate",
+    "endDate",
+    "durationDays",
+    "scheduleDescription",
+    "deadlines",
     "confidence"
   ],
   properties: {
     documentType: {
       type: ["string", "null"],
-      enum: ["invoice", "receipt", "service_protocol", "handover_protocol", "warranty_card", null]
+      enum: ["invoice", "receipt", "service_protocol", "handover_protocol", "warranty_card", "construction_estimate", "construction_act", "construction_offer", "construction_protocol", null]
     },
     documentNumber: { type: ["string", "null"] },
     issueDate: {
@@ -98,6 +104,38 @@ const expenseDocumentSchema = {
           unit: { type: ["string", "null"] },
           unitPrice: { type: ["number", "null"] },
           totalPrice: { type: ["number", "null"] }
+        }
+      }
+    },
+    materials: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "quantity", "unit", "unitPrice", "totalPrice"],
+        properties: {
+          name: { type: "string" },
+          quantity: { type: ["number", "null"] },
+          unit: { type: ["string", "null"] },
+          unitPrice: { type: ["number", "null"] },
+          totalPrice: { type: ["number", "null"] }
+        }
+      }
+    },
+    startDate: { type: ["string", "null"] },
+    endDate: { type: ["string", "null"] },
+    durationDays: { type: ["number", "null"] },
+    scheduleDescription: { type: ["string", "null"] },
+    deadlines: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "date", "description"],
+        properties: {
+          name: { type: "string" },
+          date: { type: ["string", "null"] },
+          description: { type: ["string", "null"] }
         }
       }
     },

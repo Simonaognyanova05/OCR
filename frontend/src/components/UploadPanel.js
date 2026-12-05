@@ -11,6 +11,7 @@ function UploadGlyph() {
 function UploadPanel({
   documentKind,
   automotiveDocumentType,
+  constructionDocumentType,
   dragActive,
   error,
   file,
@@ -18,6 +19,7 @@ function UploadPanel({
   notice,
   onDocumentKindChange,
   onAutomotiveDocumentTypeChange,
+  onConstructionDocumentTypeChange,
   onDownloadExport,
   onDragOver,
   onDragLeave,
@@ -34,8 +36,9 @@ function UploadPanel({
   const disabled = loading || limitReached;
   const isContract = documentKind === 'contract';
   const isAutomotive = documentKind === 'automotive';
+  const isConstruction = documentKind === 'construction';
   const isPublicDemo = typeof onDocumentKindChange !== 'function';
-  const canExport = !isContract && !isAutomotive && (result?.status === 'approved' || result?.status === 'exported');
+  const canExport = !isContract && !isAutomotive && !isConstruction && (result?.status === 'approved' || result?.status === 'exported');
   const acceptedTypes = isContract
     ? 'PDF, DOCX, JPG, PNG или WebP'
     : 'PDF, JPG, PNG или WebP';
@@ -51,7 +54,7 @@ function UploadPanel({
       <div className="upload-heading">
         <div>
           <p className="eyebrow">{isPublicDemo ? 'Безплатен тест' : 'Нов документ'}</p>
-          <h2>{isContract ? 'Добави договор' : isAutomotive ? 'Автосервизен документ' : 'Сканирай документ'}</h2>
+          <h2>{isContract ? 'Добави договор' : isAutomotive ? 'Автосервизен документ' : isConstruction ? 'Строителен документ' : 'Сканирай документ'}</h2>
         </div>
         {!isPublicDemo && <span className="secure-badge">Защитено качване</span>}
       </div>
@@ -61,6 +64,7 @@ function UploadPanel({
           <button type="button" className={documentKind === 'expense' ? 'selected' : ''} onClick={() => onDocumentKindChange('expense')}>Фактура / бележка</button>
           <button type="button" className={isContract ? 'selected' : ''} onClick={() => onDocumentKindChange('contract')}>Договор</button>
           <button type="button" className={isAutomotive ? 'selected' : ''} onClick={() => onDocumentKindChange('automotive')}>Автосервиз</button>
+          <button type="button" className={isConstruction ? 'selected' : ''} onClick={() => onDocumentKindChange('construction')}>Строителство</button>
         </div>
       )}
 
@@ -71,6 +75,18 @@ function UploadPanel({
             <option value="service_protocol">Сервизен протокол</option>
             <option value="handover_protocol">Приемо-предавателен протокол</option>
             <option value="warranty_card">Гаранционна карта</option>
+          </select>
+        </label>
+      )}
+
+      {isConstruction && (
+        <label className="field">
+          <span>Вид документ</span>
+          <select value={constructionDocumentType} onChange={(event) => onConstructionDocumentTypeChange(event.target.value)}>
+            <option value="construction_estimate">Количествено-стойностна сметка</option>
+            <option value="construction_act">Акт</option>
+            <option value="construction_offer">Оферта</option>
+            <option value="construction_protocol">Протокол</option>
           </select>
         </label>
       )}
@@ -112,7 +128,7 @@ function UploadPanel({
         {showUploadOnly && <button type="button" disabled={disabled || !file} className="secondary-button" onClick={onUploadOnly}>Запази без анализ</button>}
       </div>
 
-      {showExportActions && !isContract && !isAutomotive && (
+      {showExportActions && !isContract && !isAutomotive && !isConstruction && (
         <div className="export-actions">
           <span>Експорт след одобрение</span>
           <button type="button" disabled={!canExport} className="text-button" onClick={() => onDownloadExport('excel')}>Excel</button>

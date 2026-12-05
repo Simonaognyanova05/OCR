@@ -23,12 +23,14 @@ const {
 
 let activeExtractionJobs = 0;
 const automotiveDocumentTypes = new Set(["service_protocol", "handover_protocol", "warranty_card"]);
+const constructionDocumentTypes = new Set(["construction_estimate", "construction_act", "construction_offer", "construction_protocol"]);
+const structuredDocumentTypes = new Set([...automotiveDocumentTypes, ...constructionDocumentTypes]);
 
 async function resolveDocumentType(documentType, file) {
   if (!documentType) return null;
-  if (automotiveDocumentTypes.has(documentType)) return documentType;
+  if (structuredDocumentTypes.has(documentType)) return documentType;
   if (file?.path) await fs.unlink(file.path).catch(() => {});
-  throw new HttpError(400, "Невалиден тип автосервизен документ.");
+  throw new HttpError(400, "Невалиден специализиран тип документ.");
 }
 
 async function runWithExtractionSlot(work) {
@@ -317,7 +319,7 @@ async function saveReviewedDocument(documentId, data, authContext) {
   }
 
   const existing = await findDocumentById(documentId, authContext.company._id);
-  const submittedData = automotiveDocumentTypes.has(existing.document_type)
+  const submittedData = structuredDocumentTypes.has(existing.document_type)
     ? { ...data, documentType: existing.document_type }
     : data;
   const reviewedData = await applyAutomaticChecks(submittedData, authContext, documentId);
@@ -330,7 +332,7 @@ async function approveDocument(documentId, data, authContext) {
   }
 
   const existing = await findDocumentById(documentId, authContext.company._id);
-  const submittedData = automotiveDocumentTypes.has(existing.document_type)
+  const submittedData = structuredDocumentTypes.has(existing.document_type)
     ? { ...data, documentType: existing.document_type }
     : data;
   const reviewedData = await applyAutomaticChecks(submittedData, authContext, documentId);

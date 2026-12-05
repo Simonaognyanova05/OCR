@@ -4,7 +4,7 @@ const { sanitizeDocumentDataForStorage } = require("../utils/documentSanitizer")
 const { decryptFields, encryptFields } = require("../utils/fieldEncryption");
 
 const documentStatuses = new Set(["uploaded", "processing", "needs_review", "approved", "exported", "failed"]);
-const documentTypes = new Set(["invoice", "receipt", "service_protocol", "handover_protocol", "warranty_card", "other"]);
+const documentTypes = new Set(["invoice", "receipt", "service_protocol", "handover_protocol", "warranty_card", "construction_estimate", "construction_act", "construction_offer", "construction_protocol", "other"]);
 const currencies = new Set(["BGN", "EUR", "USD"]);
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 const maxTextFilterLength = 80;
@@ -181,6 +181,9 @@ function toApiDocumentListItem(document) {
     vin: data.vin || null,
     registrationNumber: data.registrationNumber || null,
     odometerKm: data.odometerKm ?? null,
+    startDate: data.startDate || null,
+    endDate: data.endDate || null,
+    durationDays: data.durationDays ?? null,
     category: data.category || null,
     status: document.status,
     createdAt: document.createdAt?.toISOString(),

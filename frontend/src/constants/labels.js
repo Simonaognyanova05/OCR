@@ -24,6 +24,7 @@ export const reviewReasonLabels = {
   automotive_date_missing: 'Липсва дата на автосервизния документ',
   automotive_customer_missing: 'Липсва клиент',
   automotive_vin_missing: 'Липсва VIN',
+  construction_date_missing: 'Липсва дата на строителния документ',
 };
 
 export const warningLabels = {
@@ -33,6 +34,7 @@ export const warningLabels = {
   possible_duplicate: 'Възможен дубликат: същият номер, доставчик и сума вече съществуват',
   recipient_vat_missing: 'Липсва ДДС/ЕИК номер на получателя',
   vat_rate_unusual: 'ДДС ставката изглежда необичайна',
+  construction_material_amount_mismatch: 'Сумата на материал не съвпада с количество × единична цена',
 };
 
 export const documentTypeLabels = {
@@ -41,6 +43,10 @@ export const documentTypeLabels = {
   service_protocol: 'Сервизен протокол',
   handover_protocol: 'Приемо-предавателен протокол',
   warranty_card: 'Гаранционна карта',
+  construction_estimate: 'Количествено-стойностна сметка',
+  construction_act: 'Строителен акт',
+  construction_offer: 'Строителна оферта',
+  construction_protocol: 'Строителен протокол',
 };
 
 export const documentStatusLabels = {

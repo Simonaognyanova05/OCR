@@ -46,7 +46,7 @@ function DocumentsPanel({
         <label className="field"><span>Валута</span><select value={documentFilters.currency} onChange={(event) => onFilterChange({ ...documentFilters, currency: event.target.value })}><option value="">Всички</option><option value="BGN">BGN</option><option value="EUR">EUR</option><option value="USD">USD</option></select></label>
         <label className="field"><span>Категория</span><input value={documentFilters.category} onChange={(event) => onFilterChange({ ...documentFilters, category: event.target.value })} /></label>
         <label className="field"><span>Статус</span><select value={documentFilters.status} onChange={(event) => onFilterChange({ ...documentFilters, status: event.target.value })}><option value="">Всички</option><option value="uploaded">качен</option><option value="processing">обработва се</option><option value="needs_review">за преглед</option><option value="approved">одобрен</option><option value="exported">експортиран</option><option value="failed">неуспешен</option></select></label>
-        <label className="field"><span>Тип документ</span><select value={documentFilters.documentType} onChange={(event) => onFilterChange({ ...documentFilters, documentType: event.target.value })}><option value="">Всички</option><option value="invoice">Фактура</option><option value="receipt">Касова бележка</option><option value="service_protocol">Сервизен протокол</option><option value="handover_protocol">Приемо-предавателен протокол</option><option value="warranty_card">Гаранционна карта</option></select></label>
+        <label className="field"><span>Тип документ</span><select value={documentFilters.documentType} onChange={(event) => onFilterChange({ ...documentFilters, documentType: event.target.value })}><option value="">Всички</option><option value="invoice">Фактура</option><option value="receipt">Касова бележка</option><option value="service_protocol">Сервизен протокол</option><option value="handover_protocol">Приемо-предавателен протокол</option><option value="warranty_card">Гаранционна карта</option><option value="construction_estimate">Количествено-стойностна сметка</option><option value="construction_act">Акт</option><option value="construction_offer">Оферта</option><option value="construction_protocol">Протокол</option></select></label>
       </div>
       <div className="actions">
         <button type="button" className="secondary-button" onClick={clearFilters}>
@@ -62,7 +62,7 @@ function DocumentsPanel({
             <tr>
               <th>Дата</th>
               <th>Тип</th>
-              <th>Автомобил</th>
+              <th>Автомобил / срок</th>
               <th>Доставчик</th>
               <th>Получател</th>
               <th>Сума</th>
@@ -78,7 +78,9 @@ function DocumentsPanel({
               <tr key={document.id} onClick={() => onOpenDocument(document.id)}>
                 <td>{document.date || '-'}</td>
                 <td>{documentTypeLabels[document.documentType] || document.documentType || '-'}</td>
-                <td>{[document.registrationNumber, document.vin].filter(Boolean).join(' · ') || '-'}</td>
+                <td>{document.documentType?.startsWith('construction_')
+                  ? [document.startDate, document.endDate].filter(Boolean).join(' – ') || (document.durationDays ? `${document.durationDays} дни` : '-')
+                  : [document.registrationNumber, document.vin].filter(Boolean).join(' · ') || '-'}</td>
                 <td>{document.supplierName || '-'}</td>
                 <td>{document.recipientName || '-'}</td>
                 <td>{document.totalAmount ?? '-'} {document.currency || ''}</td>

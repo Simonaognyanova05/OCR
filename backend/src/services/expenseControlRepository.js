@@ -35,7 +35,7 @@ async function getExpenseControlAvailability(companyId) {
   // Aggregation does not apply Mongoose's normal ObjectId query casting.
   const tenantId = new Types.ObjectId(companyId.toString());
   return Document.aggregate([
-    { $match: { companyId: tenantId, documentType: { $nin: ["service_protocol", "handover_protocol", "warranty_card"] } } },
+    { $match: { companyId: tenantId, documentType: { $nin: ["service_protocol", "handover_protocol", "warranty_card", "construction_estimate", "construction_act", "construction_offer", "construction_protocol"] } } },
     { $project: {
       status: 1,
       dateText: { $cond: [{ $eq: [{ $type: "$data.issueDate" }, "string"] }, "$data.issueDate", null] }

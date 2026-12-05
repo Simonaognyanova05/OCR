@@ -22,10 +22,12 @@ const generatedWarnings = new Set([
   "item_amount_mismatch",
   "possible_duplicate",
   "recipient_vat_missing",
-  "vat_rate_unusual"
+  "vat_rate_unusual",
+  "construction_material_amount_mismatch"
 ]);
 
 const supportedCurrencies = new Set(["BGN", "EUR", "USD"]);
+const constructionDocumentTypes = new Set(["construction_estimate", "construction_act", "construction_offer", "construction_protocol"]);
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 function getValue(object, path) {
@@ -153,6 +155,25 @@ function applyReviewRules(documentData) {
     if (!cleanedDocumentData.customerName) reviewReasons.add("automotive_customer_missing");
     if (!cleanedDocumentData.vin) reviewReasons.add("automotive_vin_missing");
     if (cleanedDocumentData.confidence < 0.75) reviewReasons.add("low_confidence");
+    return {
+      ...cleanedDocumentData,
+      needsReview: reviewReasons.size > 0,
+      reviewReasons: [...reviewReasons],
+      warnings
+    };
+  }
+
+  if (constructionDocumentTypes.has(cleanedDocumentData.documentType)) {
+    if (!cleanedDocumentData.issueDate) reviewReasons.add("construction_date_missing");
+    if (cleanedDocumentData.confidence < 0.75) reviewReasons.add("low_confidence");
+    for (const material of cleanedDocumentData.materials || []) {
+      const quantity = toNumber(material.quantity);
+      const unitPrice = toNumber(material.unitPrice);
+      const totalPrice = toNumber(material.totalPrice);
+      if (quantity !== null && unitPrice !== null && totalPrice !== null && Math.abs(quantity * unitPrice - totalPrice) > 0.02) {
+        addWarning(warnings, "construction_material_amount_mismatch");
+      }
+    }
     return {
       ...cleanedDocumentData,
       needsReview: reviewReasons.size > 0,
