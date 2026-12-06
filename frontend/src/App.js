@@ -14,6 +14,7 @@ import ContractDetailPage from './pages/ContractDetailPage';
 import ContractsPage from './pages/ContractsPage';
 import DashboardPage from './pages/DashboardPage';
 import DocumentsPage from './pages/DocumentsPage';
+import DocumentGroupPage from './pages/DocumentGroupPage';
 import ExpenseControlPage from './pages/ExpenseControlPage';
 import MarketingPage from './pages/MarketingPage';
 import PublicDemoPage from './pages/PublicDemoPage';
@@ -25,6 +26,7 @@ import { approveDocument, extractDocument, saveDocumentReview, uploadDocument } 
 import { downloadDocumentExport, downloadMonthlyPdfReport } from './services/exportService';
 import { getCurrentMonthValue } from './utils/date';
 import { setFieldValue } from './utils/form';
+import { documentGroups } from './constants/labels';
 
 function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, updateCompanyDraft }) {
   const navigate = useNavigate();
@@ -50,10 +52,11 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
   const {
     documentFilters,
     documents,
+    documentsError,
     loadDocuments,
     openDocument,
     setDocumentFilters,
-  } = useDocuments(auth, handleError);
+  } = useDocuments(auth, handleError, 'expense');
 
   useEffect(() => {
     if (auth?.token) {
@@ -238,6 +241,17 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
     return true;
   }
 
+  function handleCreateGroupDocument(kind) {
+    setDocumentKind(kind);
+    if (kind === 'automotive') setAutomotiveDocumentType('service_protocol');
+    if (kind === 'construction') setConstructionDocumentType('construction_estimate');
+    setFile(null);
+    setResult(null);
+    setDraft(null);
+    resetMessages();
+    navigate('/workspace');
+  }
+
   async function handleSaveReview() {
     if (!result?.id || !draft) return;
 
@@ -324,11 +338,21 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
             : <Navigate to="/" replace />}
         />
         <Route
+          path="documents/automotive"
+          element={<DocumentGroupPage key="automotive" auth={auth} documentGroup="automotive" onOpenDocument={handleOpenDocument} onCreate={() => handleCreateGroupDocument('automotive')} />}
+        />
+        <Route
+          path="documents/construction"
+          element={<DocumentGroupPage key="construction" auth={auth} documentGroup="construction" onOpenDocument={handleOpenDocument} onCreate={() => handleCreateGroupDocument('construction')} />}
+        />
+        <Route
           path="documents"
           element={(
             <DocumentsPage
               documentFilters={documentFilters}
               documents={documents}
+              error={documentsError}
+              documentTypes={documentGroups.expense.types}
               onClearFilters={handleClearFilters}
               onDownloadMonthlyPdfReport={handleDownloadMonthlyPdfReport}
               onFilterChange={setDocumentFilters}

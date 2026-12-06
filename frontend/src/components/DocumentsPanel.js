@@ -12,23 +12,30 @@ function DocumentsPanel({
   onRefresh,
   reportMonth,
   setReportMonth,
+  documentTypes,
+  showMonthlyReport = true,
+  loading = false,
+  error = '',
 }) {
   function clearFilters() {
     onClearFilters(initialDocumentFilters);
   }
 
+  const typeLabels = { ...documentTypeLabels, construction_act: 'Акт', construction_offer: 'Оферта', construction_protocol: 'Протокол' };
+  const typeOptions = Object.entries(typeLabels).filter(([type]) => !documentTypes || documentTypes.includes(type));
+
   return (
-    <section className={`${styles.moduleRoot} documents-panel`}>
+    <section className={`${styles.moduleRoot} documents-panel`} aria-busy={loading}>
       <div className="panel-heading">
         <h2>Списък с документи</h2>
         <div className="panel-tools">
-          <label className="field compact-field">
+          {showMonthlyReport && <><label className="field compact-field">
             <span>Месец за PDF отчет</span>
             <input type="month" value={reportMonth} onChange={(event) => setReportMonth(event.target.value)} />
           </label>
           <button type="button" className="secondary-button" onClick={onDownloadMonthlyPdfReport}>
             PDF отчет за месец
-          </button>
+          </button></>}
           <button type="button" className="secondary-button" onClick={onRefresh}>
             Обнови
           </button>
@@ -46,7 +53,7 @@ function DocumentsPanel({
         <label className="field"><span>Валута</span><select value={documentFilters.currency} onChange={(event) => onFilterChange({ ...documentFilters, currency: event.target.value })}><option value="">Всички</option><option value="BGN">BGN</option><option value="EUR">EUR</option><option value="USD">USD</option></select></label>
         <label className="field"><span>Категория</span><input value={documentFilters.category} onChange={(event) => onFilterChange({ ...documentFilters, category: event.target.value })} /></label>
         <label className="field"><span>Статус</span><select value={documentFilters.status} onChange={(event) => onFilterChange({ ...documentFilters, status: event.target.value })}><option value="">Всички</option><option value="uploaded">качен</option><option value="processing">обработва се</option><option value="needs_review">за преглед</option><option value="approved">одобрен</option><option value="exported">експортиран</option><option value="failed">неуспешен</option></select></label>
-        <label className="field"><span>Тип документ</span><select value={documentFilters.documentType} onChange={(event) => onFilterChange({ ...documentFilters, documentType: event.target.value })}><option value="">Всички</option><option value="invoice">Фактура</option><option value="receipt">Касова бележка</option><option value="service_protocol">Сервизен протокол</option><option value="handover_protocol">Приемо-предавателен протокол</option><option value="warranty_card">Гаранционна карта</option><option value="construction_estimate">Количествено-стойностна сметка</option><option value="construction_act">Акт</option><option value="construction_offer">Оферта</option><option value="construction_protocol">Протокол</option></select></label>
+        <label className="field"><span>Тип документ</span><select value={documentFilters.documentType} onChange={(event) => onFilterChange({ ...documentFilters, documentType: event.target.value })}><option value="">Всички</option>{typeOptions.map(([type, label]) => <option key={type} value={type}>{label}</option>)}</select></label>
       </div>
       <div className="actions">
         <button type="button" className="secondary-button" onClick={clearFilters}>
@@ -72,7 +79,7 @@ function DocumentsPanel({
             </tr>
           </thead>
           <tbody>
-            {documents.length === 0 ? (
+            {loading ? <tr><td colSpan="9" className="empty-cell">Зареждане на документите…</td></tr> : error ? <tr><td colSpan="9" className="empty-cell">Списъкът не можа да бъде зареден.</td></tr> : documents.length === 0 ? (
               <tr><td colSpan="9" className="empty-cell">Няма документи по тези филтри.</td></tr>
             ) : documents.map((document) => (
               <tr key={document.id} onClick={() => onOpenDocument(document.id)}>

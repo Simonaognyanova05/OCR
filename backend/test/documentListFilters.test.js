@@ -115,3 +115,23 @@ test("document list rejects invalid pagination and filters", async () => {
     (error) => error.statusCode === 400
   );
 });
+
+test("document groups constrain the company-scoped query before pagination and support individual subtypes", async () => {
+  const { captured, restore } = stubDocumentQueries();
+  try {
+    const construction = await listCompanyDocuments("company-a", { documentGroup: "construction" });
+    assert.equal(construction.documentGroup, "construction");
+    assert.deepEqual(captured.findQuery, { companyId: "company-a", documentType: { $in: ["construction_estimate", "construction_act", "construction_offer", "construction_protocol"] } });
+    assert.deepEqual(captured.countQuery, captured.findQuery);
+    await listCompanyDocuments("company-b", { documentGroup: "automotive", documentType: "service_protocol" });
+    assert.deepEqual(captured.findQuery, { companyId: "company-b", documentType: "service_protocol" });
+    await listCompanyDocuments("company-a", { documentGroup: "automotive" });
+    assert.deepEqual(captured.findQuery.documentType, { $in: ["service_protocol", "handover_protocol", "warranty_card"] });
+    const expense = await listCompanyDocuments("company-a", { documentGroup: "expense" });
+    assert.equal(expense.documentGroup, "expense");
+    assert.deepEqual(captured.findQuery.documentType, { $in: ["invoice", "receipt", null, "other"] });
+    await assert.rejects(() => listCompanyDocuments("company-a", { documentGroup: "unknown" }), (error) => error.statusCode === 400);
+    await assert.rejects(() => listCompanyDocuments("company-a", { documentGroup: "construction", documentType: "invoice" }), (error) => error.statusCode === 400);
+    await assert.rejects(() => listCompanyDocuments(null, { documentGroup: "construction" }), /companyId is required/);
+  } finally { restore(); }
+});

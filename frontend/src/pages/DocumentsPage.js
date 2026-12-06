@@ -10,6 +10,7 @@ function DocumentsPage(props) {
           <p>Преглеждай, филтрирай и отваряй документи за корекция или експорт.</p>
         </div>
       </section>
+      {props.error && <p className="error" role="alert">{props.error}</p>}
       <DocumentsPanel {...props} />
     </>
   );

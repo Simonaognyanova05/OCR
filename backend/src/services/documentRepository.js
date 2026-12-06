@@ -5,6 +5,11 @@ const { decryptFields, encryptFields } = require("../utils/fieldEncryption");
 
 const documentStatuses = new Set(["uploaded", "processing", "needs_review", "approved", "exported", "failed"]);
 const documentTypes = new Set(["invoice", "receipt", "service_protocol", "handover_protocol", "warranty_card", "construction_estimate", "construction_act", "construction_offer", "construction_protocol", "other"]);
+const documentGroups = {
+  expense: ["invoice", "receipt", null, "other"],
+  automotive: ["service_protocol", "handover_protocol", "warranty_card"],
+  construction: ["construction_estimate", "construction_act", "construction_offer", "construction_protocol"]
+};
 const currencies = new Set(["BGN", "EUR", "USD"]);
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 const maxTextFilterLength = 80;
@@ -106,6 +111,7 @@ function normalizeDocumentListFilters(filters = {}) {
     limit: parsePositiveInteger(filters.limit, 50, 100),
     status: assertAllowedValue(filters.status, documentStatuses, "status"),
     documentType: assertAllowedValue(filters.documentType, documentTypes, "documentType"),
+    documentGroup: assertAllowedValue(filters.documentGroup, new Set(Object.keys(documentGroups)), "documentGroup"),
     currency: assertAllowedValue(filters.currency, currencies, "currency"),
     category: normalizeTextFilter(filters.category, "category"),
     supplier: normalizeTextFilter(filters.supplier, "supplier"),
@@ -117,6 +123,10 @@ function normalizeDocumentListFilters(filters = {}) {
     amountMin: parseAmountFilter(filters.amountMin, "amountMin"),
     amountMax: parseAmountFilter(filters.amountMax, "amountMax")
   };
+
+  if (normalized.documentGroup && normalized.documentType && !documentGroups[normalized.documentGroup].includes(normalized.documentType)) {
+    throw new HttpError(400, "Типът документ не принадлежи към избраната група.");
+  }
 
   if (normalized.dateFrom && normalized.dateTo && normalized.dateFrom > normalized.dateTo) {
     throw new HttpError(400, "Invalid date range.");
@@ -201,6 +211,7 @@ function buildDocumentListQuery(companyId, filters) {
   const query = { companyId };
 
   if (filters.status) query.status = filters.status;
+  if (filters.documentGroup) query.documentType = { $in: documentGroups[filters.documentGroup] };
   if (filters.documentType) query.documentType = filters.documentType;
   if (filters.currency) query["data.currency"] = filters.currency;
   addRegexFilter(query, "data.category", filters.category);
@@ -274,6 +285,7 @@ async function listCompanyDocuments(companyId, filters) {
 
   return {
     documents: documents.map(toApiDocumentListItem),
+    documentGroup: normalizedFilters.documentGroup || null,
     pagination: {
       page,
       limit,

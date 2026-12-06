@@ -49,6 +49,12 @@ export const documentTypeLabels = {
   construction_protocol: 'Строителен протокол',
 };
 
+export const documentGroups = {
+  expense: { title: 'Фактури и бележки', types: ['invoice', 'receipt'], recordTypes: ['invoice', 'receipt', null, 'other'] },
+  automotive: { title: 'Автосервизни документи', description: 'Сервизни протоколи, приемо-предавателни протоколи и гаранционни карти.', createLabel: 'Добави автосервизен документ', types: ['service_protocol', 'handover_protocol', 'warranty_card'] },
+  construction: { title: 'Строителни документи', description: 'Количествено-стойностни сметки, актове, оферти и протоколи.', createLabel: 'Добави строителен документ', types: ['construction_estimate', 'construction_act', 'construction_offer', 'construction_protocol'] },
+};
+
 export const documentStatusLabels = {
   uploaded: 'качен',
   processing: 'обработва се',

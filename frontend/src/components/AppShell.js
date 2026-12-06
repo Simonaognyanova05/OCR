@@ -8,6 +8,8 @@ const iconPaths = {
   files: ['M7 3h8l4 4v14H7z', 'M15 3v5h5', 'M10 13h6', 'M10 17h6'],
   contract: ['M6 3h9l4 4v14H6z', 'M15 3v5h5', 'M9 13h7', 'M9 17h5'],
   control: ['M3 12h4l3-7 4 14 3-7h4', 'M3 21h18'],
+  automotive: ['M4 16V10l2-5h12l2 5v6', 'M3 10h18v7H3z', 'M5 17v3h3v-3', 'M16 17v3h3v-3', 'M6 13h2', 'M16 13h2'],
+  construction: ['M3 21h18', 'M5 21V8h8v13', 'M13 21V3h6v18', 'M8 11h2', 'M8 15h2', 'M15 7h2', 'M15 11h2', 'M15 15h2'],
   company: ['M4 21V7l8-4 8 4v14', 'M9 21v-5h6v5', 'M8 9h.01', 'M12 9h.01', 'M16 9h.01', 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
   admin: ['M12 3 20 7v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 'M9 12l2 2 4-4'],
   logout: ['M10 17l5-5-5-5', 'M15 12H3', 'M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5'],
@@ -28,7 +30,9 @@ const primaryItems = [
 ];
 
 const documentItems = [
-  { to: '/documents', label: 'Документи', mobileLabel: 'Документи', icon: 'files' },
+  { to: '/documents', label: 'Фактури и бележки', mobileLabel: 'Фактури', icon: 'files', end: true },
+  { to: '/documents/automotive', label: 'Автосервиз', mobileLabel: 'Автосервиз', icon: 'automotive' },
+  { to: '/documents/construction', label: 'Строителство', mobileLabel: 'Строителство', icon: 'construction' },
   { to: '/contracts', label: 'Договори', mobileLabel: 'Договори', icon: 'contract' },
 ];
 
@@ -76,6 +80,7 @@ function AppShell({ auth, health, onLogout }) {
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  end={item.end}
                   className={({ isActive }) => (isActive ? 'nav-link nav-sub-link active' : 'nav-link nav-sub-link')}
                 >
                   <Icon name={item.icon} />
