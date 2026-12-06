@@ -1,6 +1,6 @@
 const { sanitizeTextForStorage } = require("./textQuality");
 
-const documentTypes = new Set(["invoice", "receipt"]);
+const documentTypes = new Set(["invoice", "receipt", "service_protocol", "handover_protocol", "warranty_card", "construction_estimate", "construction_act", "construction_offer", "construction_protocol"]);
 const currencies = new Set(["BGN", "EUR", "USD"]);
 const paymentMethods = new Set(["cash", "card", "bank_transfer", "unknown"]);
 
@@ -68,6 +68,47 @@ function sanitizeItems(value) {
   });
 }
 
+function sanitizeAutomotiveParts(value) {
+  if (!Array.isArray(value)) return [];
+  return value.map((part) => {
+    const source = part && typeof part === "object" ? part : {};
+    return {
+      name: sanitizeNullableText(source.name, { nullIfGarbled: true }) || "",
+      partNumber: sanitizeNullableText(source.partNumber),
+      quantity: sanitizeNullableNumber(source.quantity),
+      unit: sanitizeNullableText(source.unit),
+      unitPrice: sanitizeNullableNumber(source.unitPrice),
+      totalPrice: sanitizeNullableNumber(source.totalPrice)
+    };
+  });
+}
+
+function sanitizeConstructionMaterials(value) {
+  if (!Array.isArray(value)) return [];
+  return value.map((material) => {
+    const source = material && typeof material === "object" ? material : {};
+    return {
+      name: sanitizeNullableText(source.name, { nullIfGarbled: true }) || "",
+      quantity: sanitizeNullableNumber(source.quantity),
+      unit: sanitizeNullableText(source.unit),
+      unitPrice: sanitizeNullableNumber(source.unitPrice),
+      totalPrice: sanitizeNullableNumber(source.totalPrice)
+    };
+  });
+}
+
+function sanitizeDeadlines(value) {
+  if (!Array.isArray(value)) return [];
+  return value.map((deadline) => {
+    const source = deadline && typeof deadline === "object" ? deadline : {};
+    return {
+      name: sanitizeNullableText(source.name, { nullIfGarbled: true }) || "",
+      date: sanitizeNullableText(source.date),
+      description: sanitizeNullableText(source.description, { nullIfGarbled: true })
+    };
+  });
+}
+
 function sanitizeDocumentDataForStorage(documentData) {
   const sanitized = {
     documentType: sanitizeEnum(documentData?.documentType, documentTypes),
@@ -87,6 +128,24 @@ function sanitizeDocumentDataForStorage(documentData) {
     paymentMethod: sanitizeEnum(documentData?.paymentMethod, paymentMethods),
     category: sanitizeNullableText(documentData?.category, { nullIfGarbled: true }),
     items: sanitizeItems(documentData?.items),
+    vin: sanitizeNullableText(documentData?.vin)?.toUpperCase() || null,
+    registrationNumber: sanitizeNullableText(documentData?.registrationNumber)?.toUpperCase() || null,
+    customerName: sanitizeNullableText(documentData?.customerName, { nullIfGarbled: true }),
+    odometerKm: (() => {
+      const value = sanitizeNullableNumber(documentData?.odometerKm);
+      return value !== null && value >= 0 ? value : null;
+    })(),
+    repairs: sanitizeStringArray(documentData?.repairs),
+    parts: sanitizeAutomotiveParts(documentData?.parts),
+    materials: sanitizeConstructionMaterials(documentData?.materials),
+    startDate: sanitizeNullableText(documentData?.startDate),
+    endDate: sanitizeNullableText(documentData?.endDate),
+    durationDays: (() => {
+      const value = sanitizeNullableNumber(documentData?.durationDays);
+      return value !== null && value >= 0 ? value : null;
+    })(),
+    scheduleDescription: sanitizeNullableText(documentData?.scheduleDescription, { nullIfGarbled: true }),
+    deadlines: sanitizeDeadlines(documentData?.deadlines),
     confidence: sanitizeNullableNumber(documentData?.confidence),
     needsReview: sanitizeBoolean(documentData?.needsReview),
     reviewReasons: sanitizeStringArray(documentData?.reviewReasons),

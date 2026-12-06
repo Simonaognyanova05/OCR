@@ -11,7 +11,7 @@ function assertTenantScope(companyId) {
 async function loadExpenseControlSources(companyId, { historyFrom, dateTo }) {
   assertTenantScope(companyId);
   const [documents, contracts] = await Promise.all([
-    Document.find({ companyId, status: { $in: ["approved", "exported"] }, "data.issueDate": { $gte: historyFrom, $lte: dateTo } })
+    Document.find({ companyId, status: { $in: ["approved", "exported"] }, documentType: { $in: ["invoice", "receipt"] }, "data.issueDate": { $gte: historyFrom, $lte: dateTo } })
       .select("_id status data.documentType data.documentNumber data.issueDate data.supplierName data.supplierVatNumber data.totalAmount data.netAmount data.currency data.items")
       .sort({ "data.issueDate": 1, _id: 1 }).limit(10001).lean(),
     Contract.find({ companyId, status: "extracted", "data.endDate": { $gte: historyFrom } })
@@ -35,7 +35,7 @@ async function getExpenseControlAvailability(companyId) {
   // Aggregation does not apply Mongoose's normal ObjectId query casting.
   const tenantId = new Types.ObjectId(companyId.toString());
   return Document.aggregate([
-    { $match: { companyId: tenantId } },
+    { $match: { companyId: tenantId, documentType: { $nin: ["service_protocol", "handover_protocol", "warranty_card", "construction_estimate", "construction_act", "construction_offer", "construction_protocol"] } } },
     { $project: {
       status: 1,
       dateText: { $cond: [{ $eq: [{ $type: "$data.issueDate" }, "string"] }, "$data.issueDate", null] }

@@ -6,6 +6,8 @@ export const initialDocumentFilters = {
   dateTo: '',
   supplier: '',
   recipient: '',
+  vin: '',
+  registrationNumber: '',
   amountMin: '',
   amountMax: '',
   currency: '',

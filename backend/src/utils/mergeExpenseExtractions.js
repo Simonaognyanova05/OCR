@@ -1,6 +1,7 @@
 const headerFields = [
   "documentType", "documentNumber", "issueDate", "supplierName", "supplierVatNumber",
-  "recipientName", "recipientVatNumber", "personalName", "egn", "category"
+  "recipientName", "recipientVatNumber", "personalName", "egn", "category", "vin", "registrationNumber", "customerName", "odometerKm",
+  "startDate", "endDate", "durationDays", "scheduleDescription"
 ];
 
 function mergeExpenseExtractions(parts, documentSummary) {
@@ -19,6 +20,10 @@ function mergeExpenseExtractions(parts, documentSummary) {
   const paymentMethods = [...new Set(identitySources.map((part) => part.paymentMethod).filter((value) => value && value !== "unknown"))];
   merged.paymentMethod = paymentMethods.length === 1 ? paymentMethods[0] : "unknown";
   merged.items = parts.flatMap((part) => Array.isArray(part.items) ? part.items : []);
+  merged.repairs = parts.flatMap((part) => Array.isArray(part.repairs) ? part.repairs : []);
+  merged.parts = parts.flatMap((part) => Array.isArray(part.parts) ? part.parts : []);
+  merged.materials = parts.flatMap((part) => Array.isArray(part.materials) ? part.materials : []);
+  merged.deadlines = parts.flatMap((part) => Array.isArray(part.deadlines) ? part.deadlines : []);
   const confidenceSources = documentSummary ? [...parts, documentSummary] : parts;
   const confidence = confidenceSources.map((part) => part.confidence).filter((value) => typeof value === "number" && Number.isFinite(value));
   merged.confidence = confidence.length === confidenceSources.length ? Math.min(...confidence) : 0;
