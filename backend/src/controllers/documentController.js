@@ -11,7 +11,7 @@ const {
 
 async function uploadDocumentHandler(req, res, next) {
   try {
-    const payload = await uploadDocumentOnly(req.file, req.auth);
+    const payload = await uploadDocumentOnly(req.file, req.auth, req.body?.documentType);
     res.status(201).json(payload);
   } catch (error) {
     next(error);
@@ -20,7 +20,7 @@ async function uploadDocumentHandler(req, res, next) {
 
 async function extractDocumentHandler(req, res, next) {
   try {
-    const payload = await extractDocument(req.file, req.auth);
+    const payload = await extractDocument(req.file, req.auth, req.body?.documentType);
     res.status(201).json(payload);
   } catch (error) {
     next(error);

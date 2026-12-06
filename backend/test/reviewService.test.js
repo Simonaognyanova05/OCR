@@ -54,6 +54,17 @@ test("review rules block approval for accounting inconsistencies", () => {
   assert.ok(reviewed.warnings.includes("amount_mismatch"));
 });
 
+test("missing accounting amounts require review without being treated as zero-valued mismatches", () => {
+  const reviewed = applyReviewRules(buildValidInvoice({ netAmount: null, vatAmount: null }));
+  assert.equal(reviewed.needsReview, true);
+  assert.ok(reviewed.reviewReasons.includes("net_amount_missing"));
+  assert.ok(reviewed.reviewReasons.includes("vat_missing"));
+  assert.equal(reviewed.reviewReasons.includes("amount_mismatch"), false);
+  assert.equal(reviewed.warnings.includes("amount_mismatch"), false);
+  const missingTotal = applyReviewRules(buildValidInvoice({ totalAmount: null }));
+  assert.equal(missingTotal.reviewReasons.includes("non_positive_total"), false);
+});
+
 test("review rules flag invalid and future issue dates", () => {
   const invalidDate = applyReviewRules(buildValidInvoice({ issueDate: "2026-02-31" }));
   assert.ok(invalidDate.reviewReasons.includes("invalid_issue_date"));
@@ -100,7 +111,10 @@ test("review rules drop unknown document and item fields before storage", () => 
       name: "Service",
       quantity: 1,
       unitPrice: 120,
-      totalPrice: 120
+      totalPrice: 120,
+      unit: null,
+      priceBasis: "unknown",
+      vatRate: null
     }
   ]);
   assert.deepEqual(reviewed.warnings, ["manual_note"]);
@@ -131,7 +145,10 @@ test("review rules normalize invalid shaped accounting fields into review-blocki
       name: "",
       quantity: 1,
       unitPrice: 120,
-      totalPrice: 120
+      totalPrice: 120,
+      unit: null,
+      priceBasis: "unknown",
+      vatRate: null
     }
   ]);
   assert.equal(reviewed.needsReview, true);

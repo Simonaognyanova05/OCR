@@ -25,7 +25,7 @@ function loadDocumentServiceWithStubs(stubs) {
     updateExtractedDocument: documentRepository.updateExtractedDocument,
     extractExpenseDocumentFromImages: ocrService.extractExpenseDocumentFromImages,
     cleanupPdfConversionOutput: pdfConversionService.cleanupPdfConversionOutput,
-    convertPdfToImages: pdfConversionService.convertPdfToImages,
+    preparePdfForOcr: pdfConversionService.preparePdfForOcr,
     ocrMaxConcurrentJobs: config.ocrMaxConcurrentJobs
   };
   const documentServicePath = require.resolve("../src/services/documentService");
@@ -37,7 +37,9 @@ function loadDocumentServiceWithStubs(stubs) {
   documentRepository.updateExtractedDocument = stubs.updateExtractedDocument;
   ocrService.extractExpenseDocumentFromImages = stubs.extractExpenseDocumentFromImages;
   pdfConversionService.cleanupPdfConversionOutput = stubs.cleanupPdfConversionOutput || originals.cleanupPdfConversionOutput;
-  pdfConversionService.convertPdfToImages = stubs.convertPdfToImages || originals.convertPdfToImages;
+  pdfConversionService.preparePdfForOcr = stubs.convertPdfToImages
+    ? async (pdfPath) => ({ imagePaths: await stubs.convertPdfToImages(pdfPath), pageTexts: [] })
+    : originals.preparePdfForOcr;
   config.ocrMaxConcurrentJobs = stubs.ocrMaxConcurrentJobs || 1;
   delete require.cache[documentServicePath];
 
@@ -53,7 +55,7 @@ function loadDocumentServiceWithStubs(stubs) {
       documentRepository.updateExtractedDocument = originals.updateExtractedDocument;
       ocrService.extractExpenseDocumentFromImages = originals.extractExpenseDocumentFromImages;
       pdfConversionService.cleanupPdfConversionOutput = originals.cleanupPdfConversionOutput;
-      pdfConversionService.convertPdfToImages = originals.convertPdfToImages;
+      pdfConversionService.preparePdfForOcr = originals.preparePdfForOcr;
       config.ocrMaxConcurrentJobs = originals.ocrMaxConcurrentJobs;
       delete require.cache[documentServicePath];
     }

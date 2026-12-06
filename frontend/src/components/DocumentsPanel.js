@@ -12,23 +12,30 @@ function DocumentsPanel({
   onRefresh,
   reportMonth,
   setReportMonth,
+  documentTypes,
+  showMonthlyReport = true,
+  loading = false,
+  error = '',
 }) {
   function clearFilters() {
     onClearFilters(initialDocumentFilters);
   }
 
+  const typeLabels = { ...documentTypeLabels, construction_act: 'Акт', construction_offer: 'Оферта', construction_protocol: 'Протокол' };
+  const typeOptions = Object.entries(typeLabels).filter(([type]) => !documentTypes || documentTypes.includes(type));
+
   return (
-    <section className={`${styles.moduleRoot} documents-panel`}>
+    <section className={`${styles.moduleRoot} documents-panel`} aria-busy={loading}>
       <div className="panel-heading">
         <h2>Списък с документи</h2>
         <div className="panel-tools">
-          <label className="field compact-field">
+          {showMonthlyReport && <><label className="field compact-field">
             <span>Месец за PDF отчет</span>
             <input type="month" value={reportMonth} onChange={(event) => setReportMonth(event.target.value)} />
           </label>
           <button type="button" className="secondary-button" onClick={onDownloadMonthlyPdfReport}>
             PDF отчет за месец
-          </button>
+          </button></>}
           <button type="button" className="secondary-button" onClick={onRefresh}>
             Обнови
           </button>
@@ -39,12 +46,14 @@ function DocumentsPanel({
         <label className="field"><span>До дата</span><input type="date" value={documentFilters.dateTo} onChange={(event) => onFilterChange({ ...documentFilters, dateTo: event.target.value })} /></label>
         <label className="field"><span>Доставчик</span><input value={documentFilters.supplier} onChange={(event) => onFilterChange({ ...documentFilters, supplier: event.target.value })} /></label>
         <label className="field"><span>Получател</span><input value={documentFilters.recipient} onChange={(event) => onFilterChange({ ...documentFilters, recipient: event.target.value })} /></label>
+        <label className="field"><span>VIN</span><input value={documentFilters.vin} onChange={(event) => onFilterChange({ ...documentFilters, vin: event.target.value })} /></label>
+        <label className="field"><span>Регистрационен номер</span><input value={documentFilters.registrationNumber} onChange={(event) => onFilterChange({ ...documentFilters, registrationNumber: event.target.value })} /></label>
         <label className="field"><span>Сума от</span><input type="number" value={documentFilters.amountMin} onChange={(event) => onFilterChange({ ...documentFilters, amountMin: event.target.value })} /></label>
         <label className="field"><span>Сума до</span><input type="number" value={documentFilters.amountMax} onChange={(event) => onFilterChange({ ...documentFilters, amountMax: event.target.value })} /></label>
         <label className="field"><span>Валута</span><select value={documentFilters.currency} onChange={(event) => onFilterChange({ ...documentFilters, currency: event.target.value })}><option value="">Всички</option><option value="BGN">BGN</option><option value="EUR">EUR</option><option value="USD">USD</option></select></label>
         <label className="field"><span>Категория</span><input value={documentFilters.category} onChange={(event) => onFilterChange({ ...documentFilters, category: event.target.value })} /></label>
         <label className="field"><span>Статус</span><select value={documentFilters.status} onChange={(event) => onFilterChange({ ...documentFilters, status: event.target.value })}><option value="">Всички</option><option value="uploaded">качен</option><option value="processing">обработва се</option><option value="needs_review">за преглед</option><option value="approved">одобрен</option><option value="exported">експортиран</option><option value="failed">неуспешен</option></select></label>
-        <label className="field"><span>Тип документ</span><select value={documentFilters.documentType} onChange={(event) => onFilterChange({ ...documentFilters, documentType: event.target.value })}><option value="">Всички</option><option value="invoice">Фактура</option><option value="receipt">Касова бележка</option></select></label>
+        <label className="field"><span>Тип документ</span><select value={documentFilters.documentType} onChange={(event) => onFilterChange({ ...documentFilters, documentType: event.target.value })}><option value="">Всички</option>{typeOptions.map(([type, label]) => <option key={type} value={type}>{label}</option>)}</select></label>
       </div>
       <div className="actions">
         <button type="button" className="secondary-button" onClick={clearFilters}>
@@ -60,6 +69,7 @@ function DocumentsPanel({
             <tr>
               <th>Дата</th>
               <th>Тип</th>
+              <th>Автомобил / срок</th>
               <th>Доставчик</th>
               <th>Получател</th>
               <th>Сума</th>
@@ -69,12 +79,15 @@ function DocumentsPanel({
             </tr>
           </thead>
           <tbody>
-            {documents.length === 0 ? (
-              <tr><td colSpan="8" className="empty-cell">Няма документи по тези филтри.</td></tr>
+            {loading ? <tr><td colSpan="9" className="empty-cell">Зареждане на документите…</td></tr> : error ? <tr><td colSpan="9" className="empty-cell">Списъкът не можа да бъде зареден.</td></tr> : documents.length === 0 ? (
+              <tr><td colSpan="9" className="empty-cell">Няма документи по тези филтри.</td></tr>
             ) : documents.map((document) => (
               <tr key={document.id} onClick={() => onOpenDocument(document.id)}>
                 <td>{document.date || '-'}</td>
                 <td>{documentTypeLabels[document.documentType] || document.documentType || '-'}</td>
+                <td>{document.documentType?.startsWith('construction_')
+                  ? [document.startDate, document.endDate].filter(Boolean).join(' – ') || (document.durationDays ? `${document.durationDays} дни` : '-')
+                  : [document.registrationNumber, document.vin].filter(Boolean).join(' · ') || '-'}</td>
                 <td>{document.supplierName || '-'}</td>
                 <td>{document.recipientName || '-'}</td>
                 <td>{document.totalAmount ?? '-'} {document.currency || ''}</td>

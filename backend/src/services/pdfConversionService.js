@@ -21,6 +21,13 @@ function assertSafePdfOutputDir(outputDir) {
 }
 
 function buildPdfConversionError(stderr, code) {
+  const pageLimit = /pdf_page_limit_exceeded:(\d+):(\d+)/.exec(stderr || "");
+  if (pageLimit) {
+    const error = new HttpError(400, `PDF файлът съдържа ${pageLimit[1]} страници, а текущият лимит е ${pageLimit[2]}. Файлът не е обработен частично.`);
+    error.code = "pdf_page_limit_exceeded";
+    return error;
+  }
+
   if (/encrypted_pdf_not_supported/i.test(stderr || "")) {
     const error = new HttpError(400, "Encrypted or password-protected PDF files are not supported.");
     error.code = "pdf_encrypted";
@@ -83,7 +90,7 @@ function runPythonPdfConverter(args) {
   });
 }
 
-async function convertPdfToImages(pdfPath) {
+async function preparePdfForOcr(pdfPath) {
   const scriptPath = path.resolve(__dirname, "../../scripts/pdf_to_images.py");
   const outputDir = getPdfConversionOutputDir(pdfPath);
   const result = await runPythonPdfConverter([
@@ -100,7 +107,11 @@ async function convertPdfToImages(pdfPath) {
     "auto"
   ]);
 
-  return result.images || [];
+  return { imagePaths: result.images || [], pageTexts: result.page_texts || [] };
+}
+
+async function convertPdfToImages(pdfPath) {
+  return (await preparePdfForOcr(pdfPath)).imagePaths;
 }
 
 async function cleanupPdfConversionOutput(pdfPath) {
@@ -110,5 +121,6 @@ async function cleanupPdfConversionOutput(pdfPath) {
 
 module.exports = {
   cleanupPdfConversionOutput,
-  convertPdfToImages
+  convertPdfToImages,
+  preparePdfForOcr
 };

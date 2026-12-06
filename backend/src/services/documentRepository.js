@@ -4,11 +4,16 @@ const { sanitizeDocumentDataForStorage } = require("../utils/documentSanitizer")
 const { decryptFields, encryptFields } = require("../utils/fieldEncryption");
 
 const documentStatuses = new Set(["uploaded", "processing", "needs_review", "approved", "exported", "failed"]);
-const documentTypes = new Set(["invoice", "receipt", "other"]);
+const documentTypes = new Set(["invoice", "receipt", "service_protocol", "handover_protocol", "warranty_card", "construction_estimate", "construction_act", "construction_offer", "construction_protocol", "other"]);
+const documentGroups = {
+  expense: ["invoice", "receipt", null, "other"],
+  automotive: ["service_protocol", "handover_protocol", "warranty_card"],
+  construction: ["construction_estimate", "construction_act", "construction_offer", "construction_protocol"]
+};
 const currencies = new Set(["BGN", "EUR", "USD"]);
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 const maxTextFilterLength = 80;
-const protectedDocumentDataFields = new Set(["personalName", "egn"]);
+const protectedDocumentDataFields = new Set(["personalName", "egn", "customerName"]);
 
 function encryptDocumentData(data) {
   return encryptFields(data, protectedDocumentDataFields);
@@ -106,15 +111,22 @@ function normalizeDocumentListFilters(filters = {}) {
     limit: parsePositiveInteger(filters.limit, 50, 100),
     status: assertAllowedValue(filters.status, documentStatuses, "status"),
     documentType: assertAllowedValue(filters.documentType, documentTypes, "documentType"),
+    documentGroup: assertAllowedValue(filters.documentGroup, new Set(Object.keys(documentGroups)), "documentGroup"),
     currency: assertAllowedValue(filters.currency, currencies, "currency"),
     category: normalizeTextFilter(filters.category, "category"),
     supplier: normalizeTextFilter(filters.supplier, "supplier"),
     recipient: normalizeTextFilter(filters.recipient, "recipient"),
+    vin: normalizeTextFilter(filters.vin, "vin"),
+    registrationNumber: normalizeTextFilter(filters.registrationNumber, "registrationNumber"),
     dateFrom: assertIsoDate(filters.dateFrom, "dateFrom"),
     dateTo: assertIsoDate(filters.dateTo, "dateTo"),
     amountMin: parseAmountFilter(filters.amountMin, "amountMin"),
     amountMax: parseAmountFilter(filters.amountMax, "amountMax")
   };
+
+  if (normalized.documentGroup && normalized.documentType && !documentGroups[normalized.documentGroup].includes(normalized.documentType)) {
+    throw new HttpError(400, "Типът документ не принадлежи към избраната група.");
+  }
 
   if (normalized.dateFrom && normalized.dateTo && normalized.dateFrom > normalized.dateTo) {
     throw new HttpError(400, "Invalid date range.");
@@ -171,11 +183,17 @@ function toApiDocumentListItem(document) {
     id: document._id.toString(),
     date: data.issueDate || document.createdAt?.toISOString()?.slice(0, 10) || null,
     documentType: document.documentType || data.documentType || null,
-    supplierName: data.supplierName || null,
-    recipientName: data.recipientName || null,
+    supplierName: data.supplierName || data.customerName || null,
+    recipientName: data.recipientName || data.customerName || null,
     totalAmount: data.totalAmount ?? null,
     vatAmount: data.vatAmount ?? null,
     currency: data.currency || null,
+    vin: data.vin || null,
+    registrationNumber: data.registrationNumber || null,
+    odometerKm: data.odometerKm ?? null,
+    startDate: data.startDate || null,
+    endDate: data.endDate || null,
+    durationDays: data.durationDays ?? null,
     category: data.category || null,
     status: document.status,
     createdAt: document.createdAt?.toISOString(),
@@ -193,12 +211,15 @@ function buildDocumentListQuery(companyId, filters) {
   const query = { companyId };
 
   if (filters.status) query.status = filters.status;
+  if (filters.documentGroup) query.documentType = { $in: documentGroups[filters.documentGroup] };
   if (filters.documentType) query.documentType = filters.documentType;
   if (filters.currency) query["data.currency"] = filters.currency;
   addRegexFilter(query, "data.category", filters.category);
 
   addRegexFilter(query, "data.supplierName", filters.supplier);
   addRegexFilter(query, "data.recipientName", filters.recipient);
+  addRegexFilter(query, "data.vin", filters.vin);
+  addRegexFilter(query, "data.registrationNumber", filters.registrationNumber);
 
   if (filters.dateFrom || filters.dateTo) {
     query["data.issueDate"] = {};
@@ -225,7 +246,7 @@ async function createUploadedDocument(payload) {
     fileUrl: payload.file_url || null,
     mimeType: payload.mime_type,
     status: "uploaded",
-    documentType: null,
+    documentType: payload.document_type || null,
     data: null
   });
 
@@ -264,6 +285,7 @@ async function listCompanyDocuments(companyId, filters) {
 
   return {
     documents: documents.map(toApiDocumentListItem),
+    documentGroup: normalizedFilters.documentGroup || null,
     pagination: {
       page,
       limit,
@@ -279,6 +301,7 @@ async function listCompanyDocumentsForMonthlyReport(companyId, { dateFrom, dateT
   return Document.find({
     companyId,
     status: { $in: ["approved", "exported"] },
+    documentType: { $in: ["invoice", "receipt"] },
     "data.issueDate": {
       $gte: dateFrom,
       $lte: dateTo
@@ -294,6 +317,7 @@ async function getCompanyDashboardDocuments(companyId, { dateFrom, dateTo }) {
   return Document.find({
     companyId,
     status: { $in: ["approved", "exported"] },
+    documentType: { $in: ["invoice", "receipt"] },
     "data.issueDate": {
       $gte: dateFrom,
       $lte: dateTo

@@ -16,10 +16,9 @@ def normalize_rotation(value):
     raise ValueError("rotation must be auto, 0, 90, 180, or 270")
 
 
-def render_pdf_to_images(pdf_path, output_dir, dpi=200, max_pages=5, rotation="auto"):
+def render_pdf_to_images(pdf_path, output_dir, dpi=200, max_pages=20, rotation="auto"):
     pdf_path = Path(pdf_path).resolve()
     output_dir = Path(output_dir).resolve()
-    output_dir.mkdir(parents=True, exist_ok=True)
 
     if not pdf_path.exists():
         raise FileNotFoundError(f"PDF file not found: {pdf_path}")
@@ -33,9 +32,13 @@ def render_pdf_to_images(pdf_path, output_dir, dpi=200, max_pages=5, rotation="a
         if document.needs_pass:
             raise ValueError("encrypted_pdf_not_supported")
 
-        pages_to_render = min(len(document), max_pages)
+        if max_pages < 1:
+            raise ValueError("max_pages_must_be_positive")
+        if len(document) > max_pages:
+            raise ValueError(f"pdf_page_limit_exceeded:{len(document)}:{max_pages}")
 
-        for page_index in range(pages_to_render):
+        output_dir.mkdir(parents=True, exist_ok=True)
+        for page_index in range(len(document)):
             page = document.load_page(page_index)
             render_matrix = matrix
 
@@ -61,7 +64,7 @@ def main():
     parser.add_argument("--pdf", required=True, help="Path to the PDF file.")
     parser.add_argument("--output-dir", required=True, help="Directory for rendered PNG files.")
     parser.add_argument("--dpi", type=int, default=200, help="Render DPI.")
-    parser.add_argument("--max-pages", type=int, default=5, help="Maximum pages to render.")
+    parser.add_argument("--max-pages", type=int, default=20, help="Maximum accepted PDF page count; longer files are rejected in full.")
     parser.add_argument("--rotation", default="auto", help="auto, 0, 90, 180, or 270.")
     args = parser.parse_args()
 
@@ -72,7 +75,15 @@ def main():
         max_pages=args.max_pages,
         rotation=args.rotation,
     )
-    print(json.dumps({"images": files}, ensure_ascii=False))
+    with fitz.open(args.pdf) as document:
+        page_texts = [page.get_text("text", sort=True) for page in document]
+    # Embedded text assists vision on dense tables. Oversized text is omitted as
+    # an aid only; every accepted page is still represented by its full image.
+    if sum(len(text) for text in page_texts) > 200000:
+        page_texts = []
+    else:
+        page_texts = [text if len(text) <= 30000 else "" for text in page_texts]
+    print(json.dumps({"images": files, "page_texts": page_texts}, ensure_ascii=True))
 
 
 if __name__ == "__main__":

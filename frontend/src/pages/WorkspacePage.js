@@ -5,6 +5,8 @@ import styles from './WorkspacePage.module.css';
 function WorkspacePage({
   dragActive,
   documentKind,
+  automotiveDocumentType,
+  constructionDocumentType,
   draft,
   error,
   file,
@@ -12,6 +14,8 @@ function WorkspacePage({
   notice,
   onApprove,
   onDocumentKindChange,
+  onAutomotiveDocumentTypeChange,
+  onConstructionDocumentTypeChange,
   onDownloadExport,
   onDragLeave,
   onDragOver,
@@ -39,12 +43,16 @@ function WorkspacePage({
       <section className={`${styles.moduleRoot} workspace`}>
         <UploadPanel
           documentKind={documentKind}
+          automotiveDocumentType={automotiveDocumentType}
+          constructionDocumentType={constructionDocumentType}
           dragActive={dragActive}
           error={error}
           file={file}
           loading={loading}
           notice={notice}
           onDocumentKindChange={onDocumentKindChange}
+          onAutomotiveDocumentTypeChange={onAutomotiveDocumentTypeChange}
+          onConstructionDocumentTypeChange={onConstructionDocumentTypeChange}
           onDownloadExport={onDownloadExport}
           onDragLeave={onDragLeave}
           onDragOver={onDragOver}

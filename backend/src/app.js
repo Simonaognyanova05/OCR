@@ -8,6 +8,7 @@ const companyRoutes = require("./routes/companyRoutes");
 const contractRoutes = require("./routes/contractRoutes");
 const documentRoutes = require("./routes/documentRoutes");
 const publicDemoRoutes = require("./routes/publicDemoRoutes");
+const expenseControlRoutes = require("./routes/expenseControlRoutes");
 const { errorMiddleware } = require("./middleware/errorMiddleware");
 const { securityHeadersMiddleware } = require("./middleware/securityHeadersMiddleware");
 
@@ -38,6 +39,7 @@ app.use("/api", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api", companyRoutes);
 app.use("/api", contractRoutes);
+app.use("/api/expense-control", expenseControlRoutes);
 app.use("/api", documentRoutes);
 
 app.use(errorMiddleware);

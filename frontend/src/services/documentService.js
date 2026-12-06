@@ -14,14 +14,16 @@ export function getDocumentFile(documentId, token) {
   return downloadBlob(`/api/documents/${documentId}/file`, token, 'Файлът не може да бъде зареден.');
 }
 
-export function uploadDocument(file, token) {
+export function uploadDocument(file, token, documentType) {
   const formData = new FormData();
+  if (documentType) formData.append('documentType', documentType);
   formData.append('document', file);
   return sendForm('/api/documents/upload', formData, token);
 }
 
-export function extractDocument(file, token) {
+export function extractDocument(file, token, documentType) {
   const formData = new FormData();
+  if (documentType) formData.append('documentType', documentType);
   formData.append('document', file);
   return sendForm('/api/documents/extract', formData, token);
 }

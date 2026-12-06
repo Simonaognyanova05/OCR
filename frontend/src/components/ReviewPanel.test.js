@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import ReviewPanel from './ReviewPanel';
 
 jest.mock('./DocumentPreview', () => () => <div data-testid="document-preview" />);
@@ -58,4 +58,30 @@ test('keeps review and approval actions available when not saving', () => {
   expect(buttons).toHaveLength(2);
   expect(buttons[0]).toBeEnabled();
   expect(buttons[1]).toBeEnabled();
+});
+
+test('allows reviewing the unit, price basis and line VAT without inventing defaults', () => {
+  const update = jest.fn();
+  render(<ReviewPanel draft={{ ...draft, items: [{ name: 'Service', quantity: 2, unitPrice: 10, totalPrice: 20 }] }}
+    result={{ id: 'doc-1', status: 'needs_review' }} onUpdateDraft={update} onApprove={jest.fn()} onSaveReview={jest.fn()} token="token" />);
+  fireEvent.click(screen.getByText('Редове и ценова база за финансов контрол (1)'));
+  expect(screen.getByLabelText('Мерна единица')).toHaveValue('');
+  fireEvent.change(screen.getByLabelText('Мерна единица'), { target: { value: 'месец' } });
+  fireEvent.change(screen.getByLabelText('Ценова база'), { target: { value: 'net' } });
+  fireEvent.change(screen.getByLabelText('ДДС ставка (%)'), { target: { value: '20' } });
+  expect(update.mock.calls).toEqual([['items.0.unit', 'месец'], ['items.0.priceBasis', 'net'], ['items.0.vatRate', 20]]);
+});
+
+test('explains reconciled zero-VAT amounts and lets the user confirm USD for an ambiguous dollar symbol', () => {
+  const update = jest.fn();
+  render(<ReviewPanel draft={{ ...draft, totalAmount: 110, netAmount: 110, vatAmount: 0, currency: null, currencySymbol: '$',
+    reviewReasons: ['currency_missing'], needsReview: true,
+    amountReconciliation: { method: 'zero_vat_subtotal_shipping', subtotalAmount: 100, shippingAmount: 10, totalAmount: 110, sourceRowCount: 2 } }}
+    result={{ id: 'doc-1', status: 'needs_review' }} onUpdateDraft={update} onApprove={jest.fn()} onSaveReview={jest.fn()} token="token" />);
+  expect(screen.getByText('Сумите са съгласувани с оригиналния документ.')).toBeInTheDocument();
+  expect(screen.getByText(/Потвърди валутата: в документа е изписано само/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Сума без ДДС')).toHaveValue(110);
+  expect(screen.getByLabelText('ДДС')).toHaveValue(0);
+  fireEvent.change(screen.getByLabelText('Валута'), { target: { value: 'USD' } });
+  expect(update).toHaveBeenCalledWith('currency', 'USD');
 });

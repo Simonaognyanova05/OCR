@@ -14,6 +14,8 @@ import ContractDetailPage from './pages/ContractDetailPage';
 import ContractsPage from './pages/ContractsPage';
 import DashboardPage from './pages/DashboardPage';
 import DocumentsPage from './pages/DocumentsPage';
+import DocumentGroupPage from './pages/DocumentGroupPage';
+import ExpenseControlPage from './pages/ExpenseControlPage';
 import MarketingPage from './pages/MarketingPage';
 import PublicDemoPage from './pages/PublicDemoPage';
 import WorkspacePage from './pages/WorkspacePage';
@@ -24,11 +26,14 @@ import { approveDocument, extractDocument, saveDocumentReview, uploadDocument } 
 import { downloadDocumentExport, downloadMonthlyPdfReport } from './services/exportService';
 import { getCurrentMonthValue } from './utils/date';
 import { setFieldValue } from './utils/form';
+import { documentGroups } from './constants/labels';
 
 function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, updateCompanyDraft }) {
   const navigate = useNavigate();
   const [file, setFile] = useState(null);
   const [documentKind, setDocumentKind] = useState('expense');
+  const [automotiveDocumentType, setAutomotiveDocumentType] = useState('service_protocol');
+  const [constructionDocumentType, setConstructionDocumentType] = useState('construction_estimate');
   const [dragActive, setDragActive] = useState(false);
   const [result, setResult] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -47,10 +52,11 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
   const {
     documentFilters,
     documents,
+    documentsError,
     loadDocuments,
     openDocument,
     setDocumentFilters,
-  } = useDocuments(auth, handleError);
+  } = useDocuments(auth, handleError, 'expense');
 
   useEffect(() => {
     if (auth?.token) {
@@ -157,12 +163,18 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
     try {
       const data = documentKind === 'contract'
         ? await extractContract(file, auth.token)
-        : await extractDocument(file, auth.token);
+        : await extractDocument(file, auth.token, documentKind === 'automotive'
+          ? automotiveDocumentType
+          : documentKind === 'construction' ? constructionDocumentType : undefined);
       setResult(data);
       setDraft(data.data);
       setNotice(documentKind === 'contract'
         ? 'Договорът е качен, разпознат и записан.'
-        : 'Данните са извлечени. Прегледай и одобри документа.');
+        : documentKind === 'automotive'
+          ? 'Автосервизният документ е разпознат. Провери данните и одобри документа.'
+          : documentKind === 'construction'
+            ? 'Строителният документ е разпознат. Провери позициите и сроковете.'
+          : 'Данните са извлечени. Прегледай и одобри документа.');
       navigate('/workspace');
       refreshBusinessData();
     } catch (requestError) {
@@ -191,7 +203,9 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
     try {
       const data = documentKind === 'contract'
         ? await uploadContract(file, auth.token)
-        : await uploadDocument(file, auth.token);
+        : await uploadDocument(file, auth.token, documentKind === 'automotive'
+          ? automotiveDocumentType
+          : documentKind === 'construction' ? constructionDocumentType : undefined);
       setResult(data);
       setNotice(documentKind === 'contract'
         ? 'Договорът е качен със статус uploaded.'
@@ -219,10 +233,22 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
   async function handleOpenDocument(documentId) {
     resetMessages();
     const data = await openDocument(documentId);
-    if (!data) return;
+    if (!data) return false;
 
     setResult(data);
     setDraft(data.data);
+    navigate('/workspace');
+    return true;
+  }
+
+  function handleCreateGroupDocument(kind) {
+    setDocumentKind(kind);
+    if (kind === 'automotive') setAutomotiveDocumentType('service_protocol');
+    if (kind === 'construction') setConstructionDocumentType('construction_estimate');
+    setFile(null);
+    setResult(null);
+    setDraft(null);
+    resetMessages();
     navigate('/workspace');
   }
 
@@ -306,11 +332,27 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
       <Route element={<AppShell auth={auth} health={health} onLogout={logoutAndReset} />}>
         <Route index element={<DashboardPage dashboard={dashboard} onRefresh={loadDashboard} />} />
         <Route
+          path="expense-control"
+          element={['owner', 'accountant'].includes(auth.membership?.role)
+            ? <ExpenseControlPage auth={auth} onOpenDocument={handleOpenDocument} />
+            : <Navigate to="/" replace />}
+        />
+        <Route
+          path="documents/automotive"
+          element={<DocumentGroupPage key="automotive" auth={auth} documentGroup="automotive" onOpenDocument={handleOpenDocument} onCreate={() => handleCreateGroupDocument('automotive')} />}
+        />
+        <Route
+          path="documents/construction"
+          element={<DocumentGroupPage key="construction" auth={auth} documentGroup="construction" onOpenDocument={handleOpenDocument} onCreate={() => handleCreateGroupDocument('construction')} />}
+        />
+        <Route
           path="documents"
           element={(
             <DocumentsPage
               documentFilters={documentFilters}
               documents={documents}
+              error={documentsError}
+              documentTypes={documentGroups.expense.types}
               onClearFilters={handleClearFilters}
               onDownloadMonthlyPdfReport={handleDownloadMonthlyPdfReport}
               onFilterChange={setDocumentFilters}
@@ -338,6 +380,8 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
             <WorkspacePage
               dragActive={dragActive}
               documentKind={documentKind}
+              automotiveDocumentType={automotiveDocumentType}
+              constructionDocumentType={constructionDocumentType}
               draft={draft}
               error={error}
               file={file}
@@ -346,6 +390,8 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
               onApprove={handleApproveDocument}
               onDownloadExport={handleDownloadExport}
               onDocumentKindChange={setDocumentKind}
+              onAutomotiveDocumentTypeChange={setAutomotiveDocumentType}
+              onConstructionDocumentTypeChange={setConstructionDocumentType}
               onDragLeave={() => setDragActive(false)}
               onDragOver={handleDragOver}
               onDrop={handleDrop}

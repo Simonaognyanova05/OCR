@@ -42,7 +42,7 @@ const config = {
   pdfFontBoldPath: process.env.PDF_FONT_BOLD_PATH,
   pythonCommand: process.env.PYTHON_COMMAND || "py",
   pdfRenderDpi: readPositiveIntEnv("PDF_RENDER_DPI", 200),
-  pdfMaxPages: readPositiveIntEnv("PDF_MAX_PAGES", 5),
+  pdfMaxPages: readPositiveIntEnv("PDF_MAX_PAGES", 20),
   pdfConversionTimeoutMs: readPositiveIntEnv("PDF_CONVERSION_TIMEOUT_MS", 30000),
   ocrRequestTimeoutMs: readPositiveIntEnv("OCR_REQUEST_TIMEOUT_MS", 60000),
   ocrMaxConcurrentJobs: readPositiveIntEnv("OCR_MAX_CONCURRENT_JOBS", 2),

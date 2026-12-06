@@ -21,6 +21,10 @@ export const reviewReasonLabels = {
   payment_method_unknown: 'Начинът на плащане трябва да бъде потвърден',
   low_confidence: 'Ниска увереност при разчитане',
   unclear_image: 'Документът не е достатъчно ясен',
+  automotive_date_missing: 'Липсва дата на автосервизния документ',
+  automotive_customer_missing: 'Липсва клиент',
+  automotive_vin_missing: 'Липсва VIN',
+  construction_date_missing: 'Липсва дата на строителния документ',
 };
 
 export const warningLabels = {
@@ -30,11 +34,25 @@ export const warningLabels = {
   possible_duplicate: 'Възможен дубликат: същият номер, доставчик и сума вече съществуват',
   recipient_vat_missing: 'Липсва ДДС/ЕИК номер на получателя',
   vat_rate_unusual: 'ДДС ставката изглежда необичайна',
+  construction_material_amount_mismatch: 'Сумата на материал не съвпада с количество × единична цена',
 };
 
 export const documentTypeLabels = {
   invoice: 'Фактура',
   receipt: 'Касова бележка',
+  service_protocol: 'Сервизен протокол',
+  handover_protocol: 'Приемо-предавателен протокол',
+  warranty_card: 'Гаранционна карта',
+  construction_estimate: 'Количествено-стойностна сметка',
+  construction_act: 'Строителен акт',
+  construction_offer: 'Строителна оферта',
+  construction_protocol: 'Строителен протокол',
+};
+
+export const documentGroups = {
+  expense: { title: 'Фактури и бележки', types: ['invoice', 'receipt'], recordTypes: ['invoice', 'receipt', null, 'other'] },
+  automotive: { title: 'Автосервизни документи', description: 'Сервизни протоколи, приемо-предавателни протоколи и гаранционни карти.', createLabel: 'Добави автосервизен документ', types: ['service_protocol', 'handover_protocol', 'warranty_card'] },
+  construction: { title: 'Строителни документи', description: 'Количествено-стойностни сметки, актове, оферти и протоколи.', createLabel: 'Добави строителен документ', types: ['construction_estimate', 'construction_act', 'construction_offer', 'construction_protocol'] },
 };
 
 export const documentStatusLabels = {

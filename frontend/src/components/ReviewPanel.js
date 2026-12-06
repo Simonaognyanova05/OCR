@@ -79,7 +79,11 @@ function ExpenseResult({
   const visibleWarningCodes = (extracted?.warnings || []).filter((warning) => !reviewReasonCodes.has(warning));
   const reviewMessages = [
     ...warnings,
-    ...(extracted?.reviewReasons || []).map((reason) => reviewReasonLabels[reason] || reason)
+    ...(extracted?.reviewReasons || []).filter((reason) => reason !== 'currency_missing' || !extracted.currency).map((reason) => (
+      reason === 'currency_missing' && extracted.currencySymbol === '$'
+        ? 'Потвърди валутата: в документа е изписано само $. Избери кода в полето „Валута“.'
+        : reviewReasonLabels[reason] || reason
+    ))
   ].filter(Boolean);
 
   return (
@@ -115,6 +119,14 @@ function ExpenseResult({
           </div>
         )}
 
+        {extracted.amountReconciliation?.method === 'zero_vat_subtotal_shipping' && (
+          <div className="notice">
+            <strong>Сумите са съгласувани с оригиналния документ.</strong>
+            <div>Междинна сума {extracted.amountReconciliation.subtotalAmount} + доставка {extracted.amountReconciliation.shippingAmount} = {extracted.amountReconciliation.totalAmount}.</div>
+            <div>Проверени са {extracted.amountReconciliation.sourceRowCount} реда с видима ставка 0%. Сума без ДДС: {extracted.netAmount}; ДДС: {extracted.vatAmount}.</div>
+          </div>
+        )}
+
         <div className="edit-form review-fields">
           <Field label="Дата" path="issueDate" type="date" draft={draft} onChange={onUpdateDraft} />
           <Field label="Доставчик" path="supplierName" draft={draft} onChange={onUpdateDraft} />
@@ -124,8 +136,29 @@ function ExpenseResult({
           <SelectField label="Начин на плащане" path="paymentMethod" draft={draft} onChange={onUpdateDraft} options={['cash', 'card', 'bank_transfer', 'unknown']} labels={paymentMethodLabels} />
           <Field label="Категория" path="category" draft={draft} onChange={onUpdateDraft} />
           <Field label="Сума без ДДС" path="netAmount" type="number" draft={draft} onChange={onUpdateDraft} />
-          <Field label="Валута" path="currency" draft={draft} onChange={onUpdateDraft} />
+          <SelectField label="Валута" path="currency" draft={draft} onChange={onUpdateDraft} options={['BGN', 'EUR', 'USD']} labels={{ BGN: 'BGN — български лев', EUR: 'EUR — евро', USD: 'USD — американски долар' }} />
         </div>
+
+        {draft.items?.length > 0 && (
+          <details>
+            <summary>Редове и ценова база за финансов контрол ({draft.items.length})</summary>
+            <p>За сравнение на цени провери мерната единица и дали цените включват ДДС. При неизвестна база редът няма да се използва за ценови сигнали.</p>
+            {draft.items.map((item, index) => (
+              <fieldset key={index}>
+                <legend>Ред {index + 1}</legend>
+                <div className="edit-form review-fields">
+                  <Field label="Артикул / услуга" path={`items.${index}.name`} draft={draft} onChange={onUpdateDraft} />
+                  <Field label="Количество" path={`items.${index}.quantity`} type="number" draft={draft} onChange={onUpdateDraft} />
+                  <Field label="Мерна единица" path={`items.${index}.unit`} draft={draft} onChange={onUpdateDraft} />
+                  <Field label="Единична цена" path={`items.${index}.unitPrice`} type="number" draft={draft} onChange={onUpdateDraft} />
+                  <Field label="Стойност на реда" path={`items.${index}.totalPrice`} type="number" draft={draft} onChange={onUpdateDraft} />
+                  <SelectField label="Ценова база" path={`items.${index}.priceBasis`} draft={draft} onChange={onUpdateDraft} options={['net', 'gross', 'unknown']} labels={{ net: 'Без ДДС', gross: 'С ДДС', unknown: 'Неизвестна' }} />
+                  <Field label="ДДС ставка (%)" path={`items.${index}.vatRate`} type="number" draft={draft} onChange={onUpdateDraft} />
+                </div>
+              </fieldset>
+            ))}
+          </details>
+        )}
 
         {!publicMode && (
           <div className="actions">
@@ -143,6 +176,139 @@ function ExpenseResult({
   );
 }
 
+function AutomotiveResult({ draft, onApprove, onSaveReview, onUpdateDraft, result, saving, token }) {
+  return (
+    <div className="review-layout">
+      <section className="preview-panel">
+        <h3>Оригинален документ</h3>
+        <DocumentPreview result={result} token={token} />
+      </section>
+      <section className="fields-panel">
+        <div className="summary-grid">
+          <div><span>Статус</span><strong>{result?.status || '-'}</strong></div>
+          <div><span>Тип</span><strong>{documentTypeLabels[draft.documentType] || '-'}</strong></div>
+          <div><span>Клиент</span><strong>{draft.customerName || '-'}</strong></div>
+          <div><span>Автомобил</span><strong>{draft.registrationNumber || draft.vin || '-'}</strong></div>
+        </div>
+        {draft.needsReview && (
+          <div className="review-box">
+            {(draft.reviewReasons || []).map((reason) => <div key={reason}>! {reviewReasonLabels[reason] || reason}</div>)}
+          </div>
+        )}
+        <div className="edit-form review-fields">
+          <Field label="Дата" path="issueDate" type="date" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Номер на документа" path="documentNumber" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Клиент" path="customerName" draft={draft} onChange={onUpdateDraft} />
+          <Field label="VIN" path="vin" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Регистрационен номер" path="registrationNumber" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Километри" path="odometerKm" type="number" draft={draft} onChange={onUpdateDraft} />
+        </div>
+        <details open>
+          <summary>Извършени ремонти ({draft.repairs?.length || 0})</summary>
+          {(draft.repairs || []).map((_, index) => (
+            <Field key={index} label={`Ремонт ${index + 1}`} path={`repairs.${index}`} draft={draft} onChange={onUpdateDraft} />
+          ))}
+          {!draft.repairs?.length && <p className="empty">Не са разпознати ремонти.</p>}
+        </details>
+        <details open>
+          <summary>Използвани части ({draft.parts?.length || 0})</summary>
+          {(draft.parts || []).map((part, index) => (
+            <fieldset key={index}>
+              <legend>Част {index + 1}</legend>
+              <div className="edit-form review-fields">
+                <Field label="Наименование" path={`parts.${index}.name`} draft={draft} onChange={onUpdateDraft} />
+                <Field label="Каталожен номер" path={`parts.${index}.partNumber`} draft={draft} onChange={onUpdateDraft} />
+                <Field label="Количество" path={`parts.${index}.quantity`} type="number" draft={draft} onChange={onUpdateDraft} />
+                <Field label="Мерна единица" path={`parts.${index}.unit`} draft={draft} onChange={onUpdateDraft} />
+                <Field label="Ед. цена" path={`parts.${index}.unitPrice`} type="number" draft={draft} onChange={onUpdateDraft} />
+                <Field label="Стойност" path={`parts.${index}.totalPrice`} type="number" draft={draft} onChange={onUpdateDraft} />
+              </div>
+            </fieldset>
+          ))}
+          {!draft.parts?.length && <p className="empty">Не са разпознати части.</p>}
+        </details>
+        <div className="actions">
+          <button type="button" className="secondary-button" onClick={onSaveReview} disabled={saving}>Запази корекциите</button>
+          <button type="button" onClick={onApprove} disabled={saving}>Одобри документа</button>
+        </div>
+        <details><summary>JSON резултат</summary><pre>{JSON.stringify(result, null, 2)}</pre></details>
+      </section>
+    </div>
+  );
+}
+
+function ConstructionResult({ draft, onApprove, onSaveReview, onUpdateDraft, result, saving, token }) {
+  return (
+    <div className="review-layout">
+      <section className="preview-panel">
+        <h3>Оригинален документ</h3>
+        <DocumentPreview result={result} token={token} />
+      </section>
+      <section className="fields-panel">
+        <div className="summary-grid">
+          <div><span>Статус</span><strong>{result?.status || '-'}</strong></div>
+          <div><span>Тип</span><strong>{documentTypeLabels[draft.documentType] || '-'}</strong></div>
+          <div><span>Начало</span><strong>{draft.startDate || '-'}</strong></div>
+          <div><span>Краен срок</span><strong>{draft.endDate || '-'}</strong></div>
+        </div>
+        {draft.needsReview && (
+          <div className="review-box">
+            {(draft.reviewReasons || []).map((reason) => <div key={reason}>! {reviewReasonLabels[reason] || reason}</div>)}
+          </div>
+        )}
+        {(draft.warnings || []).length > 0 && (
+          <div className="warning-box">
+            {draft.warnings.map((warning) => <div key={warning}>! {warningLabels[warning] || warning}</div>)}
+          </div>
+        )}
+        <div className="edit-form review-fields">
+          <Field label="Дата на документа" path="issueDate" type="date" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Номер на документа" path="documentNumber" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Начална дата" path="startDate" type="date" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Крайна дата" path="endDate" type="date" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Продължителност (дни)" path="durationDays" type="number" draft={draft} onChange={onUpdateDraft} />
+          <Field label="Описание на срока" path="scheduleDescription" draft={draft} onChange={onUpdateDraft} />
+        </div>
+        <details open>
+          <summary>Материали и позиции ({draft.materials?.length || 0})</summary>
+          {(draft.materials || []).map((material, index) => (
+            <fieldset key={index}>
+              <legend>Позиция {index + 1}</legend>
+              <div className="edit-form review-fields">
+                <Field label="Материал / дейност" path={`materials.${index}.name`} draft={draft} onChange={onUpdateDraft} />
+                <Field label="Количество" path={`materials.${index}.quantity`} type="number" draft={draft} onChange={onUpdateDraft} />
+                <Field label="Мерна единица" path={`materials.${index}.unit`} draft={draft} onChange={onUpdateDraft} />
+                <Field label="Единична цена" path={`materials.${index}.unitPrice`} type="number" draft={draft} onChange={onUpdateDraft} />
+                <Field label="Стойност" path={`materials.${index}.totalPrice`} type="number" draft={draft} onChange={onUpdateDraft} />
+              </div>
+            </fieldset>
+          ))}
+          {!draft.materials?.length && <p className="empty">Не са разпознати материали или позиции.</p>}
+        </details>
+        <details open>
+          <summary>Междинни срокове ({draft.deadlines?.length || 0})</summary>
+          {(draft.deadlines || []).map((deadline, index) => (
+            <fieldset key={index}>
+              <legend>Срок {index + 1}</legend>
+              <div className="edit-form review-fields">
+                <Field label="Етап" path={`deadlines.${index}.name`} draft={draft} onChange={onUpdateDraft} />
+                <Field label="Дата" path={`deadlines.${index}.date`} type="date" draft={draft} onChange={onUpdateDraft} />
+                <Field label="Описание" path={`deadlines.${index}.description`} draft={draft} onChange={onUpdateDraft} />
+              </div>
+            </fieldset>
+          ))}
+          {!draft.deadlines?.length && <p className="empty">Не са разпознати междинни срокове.</p>}
+        </details>
+        <div className="actions">
+          <button type="button" className="secondary-button" onClick={onSaveReview} disabled={saving}>Запази корекциите</button>
+          <button type="button" onClick={onApprove} disabled={saving}>Одобри документа</button>
+        </div>
+        <details><summary>JSON резултат</summary><pre>{JSON.stringify(result, null, 2)}</pre></details>
+      </section>
+    </div>
+  );
+}
+
 function ReviewPanel({
   draft,
   onApprove,
@@ -154,6 +320,8 @@ function ReviewPanel({
   token,
 }) {
   const isContract = result?.file_endpoint?.startsWith('/api/contracts/');
+  const isAutomotive = ['service_protocol', 'handover_protocol', 'warranty_card'].includes(draft?.documentType);
+  const isConstruction = ['construction_estimate', 'construction_act', 'construction_offer', 'construction_protocol'].includes(draft?.documentType);
 
   return (
     <section className={`${styles.moduleRoot} result-panel`}>
@@ -161,6 +329,10 @@ function ReviewPanel({
       {draft ? (
         isContract ? (
           <ContractResult draft={draft} result={result} token={token} />
+        ) : isAutomotive ? (
+          <AutomotiveResult draft={draft} onApprove={onApprove} onSaveReview={onSaveReview} onUpdateDraft={onUpdateDraft} result={result} saving={saving} token={token} />
+        ) : isConstruction ? (
+          <ConstructionResult draft={draft} onApprove={onApprove} onSaveReview={onSaveReview} onUpdateDraft={onUpdateDraft} result={result} saving={saving} token={token} />
         ) : (
           <ExpenseResult
             draft={draft}
