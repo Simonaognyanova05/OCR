@@ -49,11 +49,32 @@ export const documentTypeLabels = {
   construction_protocol: 'Строителен протокол',
 };
 
+const commonDocumentFilters = ['dateFrom', 'dateTo', 'status', 'documentType'];
+const commonDocumentColumns = [['date', 'Дата'], ['documentType', 'Тип']];
+
 export const documentGroups = {
-  expense: { title: 'Фактури и бележки', types: ['invoice', 'receipt'], recordTypes: ['invoice', 'receipt', null, 'other'] },
-  automotive: { title: 'Автосервизни документи', description: 'Сервизни протоколи, приемо-предавателни протоколи и гаранционни карти.', createLabel: 'Добави автосервизен документ', types: ['service_protocol', 'handover_protocol', 'warranty_card'] },
-  construction: { title: 'Строителни документи', description: 'Количествено-стойностни сметки, актове, оферти и протоколи.', createLabel: 'Добави строителен документ', types: ['construction_estimate', 'construction_act', 'construction_offer', 'construction_protocol'] },
+  expense: {
+    title: 'Фактури и бележки', types: ['invoice', 'receipt'], recordTypes: ['invoice', 'receipt', null, 'other'],
+    filterFields: [...commonDocumentFilters, 'supplier', 'recipient', 'amountMin', 'amountMax', 'currency', 'category'],
+    columns: [...commonDocumentColumns, ['supplierName', 'Доставчик'], ['recipientName', 'Получател'], ['totalAmount', 'Сума'], ['vatAmount', 'ДДС'], ['status', 'Статус'], ['category', 'Категория']],
+  },
+  automotive: {
+    title: 'Автосервизни документи', description: 'Сервизни протоколи, приемо-предавателни протоколи и гаранционни карти.', createLabel: 'Добави автосервизен документ',
+    types: ['service_protocol', 'handover_protocol', 'warranty_card'],
+    filterFields: [...commonDocumentFilters, 'vin', 'registrationNumber'],
+    columns: [...commonDocumentColumns, ['customerName', 'Клиент'], ['registrationNumber', 'Регистрационен номер'], ['vin', 'VIN'], ['odometerKm', 'Километри'], ['status', 'Статус']],
+  },
+  construction: {
+    title: 'Строителни документи', description: 'Количествено-стойностни сметки, актове, оферти и протоколи.', createLabel: 'Добави строителен документ',
+    types: ['construction_estimate', 'construction_act', 'construction_offer', 'construction_protocol'],
+    filterFields: [...commonDocumentFilters, 'startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo'],
+    columns: [...commonDocumentColumns, ['startDate', 'Начална дата'], ['endDate', 'Крайна дата'], ['durationDays', 'Продължителност'], ['status', 'Статус']],
+  },
 };
+
+export function getDocumentGroup(documentType) {
+  return Object.entries(documentGroups).find(([, group]) => group.types.includes(documentType))?.[0] || 'expense';
+}
 
 export const documentStatusLabels = {
   uploaded: 'качен',

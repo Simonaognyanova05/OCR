@@ -57,3 +57,13 @@
   color: var(--muted);
   text-align: center;
 }
+
+@media (max-width: 760px) {
+  .moduleRoot :global(.documents-table) td[data-label]::before {
+    content: attr(data-label);
+  }
+
+  .moduleRoot :global(.documents-table) td[colspan]::before {
+    content: none;
+  }
+}

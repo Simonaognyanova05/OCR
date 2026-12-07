@@ -26,7 +26,7 @@ import { approveDocument, extractDocument, saveDocumentReview, uploadDocument } 
 import { downloadDocumentExport, downloadMonthlyPdfReport } from './services/exportService';
 import { getCurrentMonthValue } from './utils/date';
 import { setFieldValue } from './utils/form';
-import { documentGroups } from './constants/labels';
+import { documentGroups, getDocumentGroup } from './constants/labels';
 
 function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, updateCompanyDraft }) {
   const navigate = useNavigate();
@@ -237,6 +237,12 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
 
     setResult(data);
     setDraft(data.data);
+    const type = data.document_type || data.data?.documentType;
+    const kind = getDocumentGroup(type);
+    setDocumentKind(kind);
+    if (kind === 'automotive') setAutomotiveDocumentType(type);
+    if (kind === 'construction') setConstructionDocumentType(type);
+    setFile(null);
     navigate('/workspace');
     return true;
   }
@@ -250,6 +256,15 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
     setDraft(null);
     resetMessages();
     navigate('/workspace');
+  }
+
+  function handleDocumentKindChange(kind) {
+    if (kind === documentKind) return;
+    setDocumentKind(kind);
+    setResult(null);
+    setDraft(null);
+    resetMessages();
+    if (kind !== 'contract' && file?.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') setFile(null);
   }
 
   async function handleSaveReview() {
@@ -353,6 +368,7 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
               documents={documents}
               error={documentsError}
               documentTypes={documentGroups.expense.types}
+              documentGroup="expense"
               onClearFilters={handleClearFilters}
               onDownloadMonthlyPdfReport={handleDownloadMonthlyPdfReport}
               onFilterChange={setDocumentFilters}
@@ -389,7 +405,7 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
               notice={notice}
               onApprove={handleApproveDocument}
               onDownloadExport={handleDownloadExport}
-              onDocumentKindChange={setDocumentKind}
+              onDocumentKindChange={handleDocumentKindChange}
               onAutomotiveDocumentTypeChange={setAutomotiveDocumentType}
               onConstructionDocumentTypeChange={setConstructionDocumentType}
               onDragLeave={() => setDragActive(false)}

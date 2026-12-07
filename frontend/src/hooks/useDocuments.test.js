@@ -49,3 +49,15 @@ test('switching a category clears prior state before loading the new category', 
   await act(async () => { await result.current.loadDocuments(); });
   expect(result.current.documents.map((row) => row.id)).toEqual(['service-1']);
 });
+
+test('hidden fields from another category are omitted from financial and construction requests', async () => {
+  const onError = jest.fn();
+  listDocuments.mockResolvedValue({ documentGroup: 'expense', documents: [] });
+  const { result, rerender } = renderHook(({ group }) => useDocuments(auth, onError, group), { initialProps: { group: 'expense' } });
+  await act(async () => { await result.current.loadDocuments({ vin: 'OLDVIN', registrationNumber: 'OLDREG', startDateFrom: '2026-01-01', supplier: 'Supplier', amountMin: '10' }); });
+  expect(listDocuments).toHaveBeenLastCalledWith({ supplier: 'Supplier', amountMin: '10', documentGroup: 'expense' }, auth.token);
+  listDocuments.mockResolvedValue({ documentGroup: 'construction', documents: [] });
+  rerender({ group: 'construction' });
+  await act(async () => { await result.current.loadDocuments({ vin: 'OLDVIN', currency: 'USD', supplier: 'Supplier', startDateFrom: '2026-01-01', endDateTo: '2026-12-31' }); });
+  expect(listDocuments).toHaveBeenLastCalledWith({ startDateFrom: '2026-01-01', endDateTo: '2026-12-31', documentGroup: 'construction' }, auth.token);
+});
