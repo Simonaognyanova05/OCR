@@ -85,3 +85,24 @@ test('explains reconciled zero-VAT amounts and lets the user confirm USD for an 
   fireEvent.change(screen.getByLabelText('Валута'), { target: { value: 'USD' } });
   expect(update).toHaveBeenCalledWith('currency', 'USD');
 });
+
+test.each(['invoice', 'service_protocol', 'construction_act'])('review fields stay within %s even when unrelated values exist in the payload', (documentType) => {
+  render(<ReviewPanel draft={{ ...draft, documentType, vin: 'TESTVIN', registrationNumber: 'CB1234AB', customerName: 'Client',
+    startDate: '2026-01-01', endDate: '2026-02-01', repairs: [], parts: [], materials: [], deadlines: [] }}
+    result={{ id: 'doc-1', status: 'needs_review' }} onUpdateDraft={jest.fn()} onApprove={jest.fn()} onSaveReview={jest.fn()} token="token" />);
+  if (documentType === 'invoice') {
+    expect(screen.getByLabelText('ДДС')).toBeInTheDocument();
+    expect(screen.queryByLabelText('VIN')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Начална дата')).not.toBeInTheDocument();
+  } else if (documentType === 'service_protocol') {
+    expect(screen.getByLabelText('VIN')).toHaveValue('TESTVIN');
+    expect(screen.getByLabelText('Клиент')).toHaveValue('Client');
+    expect(screen.queryByLabelText('ДДС')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Начална дата')).not.toBeInTheDocument();
+  } else {
+    expect(screen.getByLabelText('Начална дата')).toHaveValue('2026-01-01');
+    expect(screen.queryByLabelText('VIN')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Клиент')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Сума без ДДС')).not.toBeInTheDocument();
+  }
+});

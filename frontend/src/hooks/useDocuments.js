@@ -5,6 +5,10 @@ import { documentGroups } from '../constants/labels';
 export const initialDocumentFilters = {
   dateFrom: '',
   dateTo: '',
+  startDateFrom: '',
+  startDateTo: '',
+  endDateFrom: '',
+  endDateTo: '',
   supplier: '',
   recipient: '',
   vin: '',
@@ -35,10 +39,12 @@ export function useDocuments(auth, onError, documentGroup = '') {
     setDocumentsError('');
 
     try {
-      const data = await listDocuments(documentGroup ? { ...filters, documentGroup } : filters, auth.token);
+      const group = documentGroups[documentGroup];
+      const queryFilters = group ? Object.fromEntries([...group.filterFields, 'page', 'limit']
+        .filter((field) => filters[field] !== undefined).map((field) => [field, filters[field]])) : filters;
+      const data = await listDocuments(documentGroup ? { ...queryFilters, documentGroup } : queryFilters, auth.token);
       if (currentRequest !== requestId.current) return;
       const rows = data.documents || [];
-      const group = documentGroups[documentGroup];
       const allowedTypes = group?.recordTypes || group?.types;
       if (!Array.isArray(rows) || (documentGroup && (data.documentGroup !== documentGroup || !allowedTypes
         || rows.some((document) => !allowedTypes.includes(document.documentType ?? null))))) {

@@ -1,4 +1,4 @@
-import { documentTypeLabels, paymentMethodLabels, reviewReasonLabels, warningLabels } from '../constants/labels';
+import { documentTypeLabels, getDocumentGroup, paymentMethodLabels, reviewReasonLabels, warningLabels } from '../constants/labels';
 import { getImportantWarnings } from '../utils/review';
 import DocumentPreview from './DocumentPreview';
 import Field from './forms/Field';
@@ -320,8 +320,9 @@ function ReviewPanel({
   token,
 }) {
   const isContract = result?.file_endpoint?.startsWith('/api/contracts/');
-  const isAutomotive = ['service_protocol', 'handover_protocol', 'warranty_card'].includes(draft?.documentType);
-  const isConstruction = ['construction_estimate', 'construction_act', 'construction_offer', 'construction_protocol'].includes(draft?.documentType);
+  const group = getDocumentGroup(draft?.documentType);
+  const isAutomotive = group === 'automotive';
+  const isConstruction = group === 'construction';
 
   return (
     <section className={`${styles.moduleRoot} result-panel`}>

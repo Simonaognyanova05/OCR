@@ -38,7 +38,7 @@ function DocumentGroupPage({ auth, documentGroup, onCreate, onOpenDocument }) {
         <button type="button" onClick={onCreate}>{group.createLabel}</button>
       </section>
       {error && <p className="error" role="alert">{error}</p>}
-      <DocumentsPanel documentFilters={documentFilters} documents={documents} documentTypes={group.types}
+      <DocumentsPanel documentGroup={documentGroup} documentFilters={documentFilters} documents={documents} documentTypes={group.types}
         showMonthlyReport={false} loading={loading} error={error}
         onClearFilters={(filters = initialDocumentFilters) => setDocumentFilters({ ...filters })}
         onFilterChange={setDocumentFilters} onOpenDocument={openDocument} onRefresh={refresh} />

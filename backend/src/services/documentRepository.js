@@ -10,6 +10,12 @@ const documentGroups = {
   automotive: ["service_protocol", "handover_protocol", "warranty_card"],
   construction: ["construction_estimate", "construction_act", "construction_offer", "construction_protocol"]
 };
+const commonGroupFilters = ["page", "limit", "documentGroup", "documentType", "status", "dateFrom", "dateTo"];
+const documentGroupFilters = {
+  expense: new Set([...commonGroupFilters, "supplier", "recipient", "amountMin", "amountMax", "currency", "category"]),
+  automotive: new Set([...commonGroupFilters, "vin", "registrationNumber"]),
+  construction: new Set([...commonGroupFilters, "startDateFrom", "startDateTo", "endDateFrom", "endDateTo"])
+};
 const currencies = new Set(["BGN", "EUR", "USD"]);
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 const maxTextFilterLength = 80;
@@ -120,16 +126,29 @@ function normalizeDocumentListFilters(filters = {}) {
     registrationNumber: normalizeTextFilter(filters.registrationNumber, "registrationNumber"),
     dateFrom: assertIsoDate(filters.dateFrom, "dateFrom"),
     dateTo: assertIsoDate(filters.dateTo, "dateTo"),
+    startDateFrom: assertIsoDate(filters.startDateFrom, "startDateFrom"),
+    startDateTo: assertIsoDate(filters.startDateTo, "startDateTo"),
+    endDateFrom: assertIsoDate(filters.endDateFrom, "endDateFrom"),
+    endDateTo: assertIsoDate(filters.endDateTo, "endDateTo"),
     amountMin: parseAmountFilter(filters.amountMin, "amountMin"),
     amountMax: parseAmountFilter(filters.amountMax, "amountMax")
   };
+
+  if (normalized.documentGroup) {
+    const allowed = documentGroupFilters[normalized.documentGroup];
+    for (const [field, value] of Object.entries(normalized)) {
+      if (value !== undefined && value !== "" && !allowed.has(field)) {
+        throw new HttpError(400, `Филтърът ${field} не е приложим за избраната категория.`);
+      }
+    }
+  }
 
   if (normalized.documentGroup && normalized.documentType && !documentGroups[normalized.documentGroup].includes(normalized.documentType)) {
     throw new HttpError(400, "Типът документ не принадлежи към избраната група.");
   }
 
-  if (normalized.dateFrom && normalized.dateTo && normalized.dateFrom > normalized.dateTo) {
-    throw new HttpError(400, "Invalid date range.");
+  for (const [from, to] of [["dateFrom", "dateTo"], ["startDateFrom", "startDateTo"], ["endDateFrom", "endDateTo"]]) {
+    if (normalized[from] && normalized[to] && normalized[from] > normalized[to]) throw new HttpError(400, "Invalid date range.");
   }
 
   if (
@@ -185,6 +204,7 @@ function toApiDocumentListItem(document) {
     documentType: document.documentType || data.documentType || null,
     supplierName: data.supplierName || data.customerName || null,
     recipientName: data.recipientName || data.customerName || null,
+    customerName: data.customerName || null,
     totalAmount: data.totalAmount ?? null,
     vatAmount: data.vatAmount ?? null,
     currency: data.currency || null,
@@ -221,10 +241,12 @@ function buildDocumentListQuery(companyId, filters) {
   addRegexFilter(query, "data.vin", filters.vin);
   addRegexFilter(query, "data.registrationNumber", filters.registrationNumber);
 
-  if (filters.dateFrom || filters.dateTo) {
-    query["data.issueDate"] = {};
-    if (filters.dateFrom) query["data.issueDate"].$gte = filters.dateFrom;
-    if (filters.dateTo) query["data.issueDate"].$lte = filters.dateTo;
+  for (const [field, from, to] of [["issueDate", "dateFrom", "dateTo"], ["startDate", "startDateFrom", "startDateTo"], ["endDate", "endDateFrom", "endDateTo"]]) {
+    if (filters[from] || filters[to]) {
+      query[`data.${field}`] = {};
+      if (filters[from]) query[`data.${field}`].$gte = filters[from];
+      if (filters[to]) query[`data.${field}`].$lte = filters[to];
+    }
   }
 
   if (filters.amountMin !== undefined || filters.amountMax !== undefined) {

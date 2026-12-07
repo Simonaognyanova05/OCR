@@ -135,3 +135,24 @@ test("document groups constrain the company-scoped query before pagination and s
     await assert.rejects(() => listCompanyDocuments(null, { documentGroup: "construction" }), /companyId is required/);
   } finally { restore(); }
 });
+
+test("construction date filters apply to work dates under the company/group scope", async () => {
+  const { captured, restore } = stubDocumentQueries();
+  try {
+    await listCompanyDocuments("company-a", { documentGroup: "construction", startDateFrom: "2026-01-01", startDateTo: "2026-02-01", endDateFrom: "2026-02-02", endDateTo: "2026-12-31" });
+    assert.equal(captured.findQuery.companyId, "company-a");
+    assert.deepEqual(captured.findQuery["data.startDate"], { $gte: "2026-01-01", $lte: "2026-02-01" });
+    assert.deepEqual(captured.findQuery["data.endDate"], { $gte: "2026-02-02", $lte: "2026-12-31" });
+    assert.deepEqual(captured.countQuery, captured.findQuery);
+  } finally { restore(); }
+});
+
+test("grouped lists reject filters belonging to other categories and invalid construction ranges", async () => {
+  for (const filters of [
+    { documentGroup: "expense", vin: "WRONG" },
+    { documentGroup: "automotive", currency: "USD" },
+    { documentGroup: "construction", supplier: "WRONG" },
+    { documentGroup: "construction", startDateFrom: "2026-03-01", startDateTo: "2026-02-01" },
+    { documentGroup: "construction", endDateFrom: "2026-02-31" }
+  ]) await assert.rejects(() => listCompanyDocuments("company-a", filters), (error) => error.statusCode === 400);
+});
