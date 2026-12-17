@@ -326,9 +326,12 @@ async function saveReviewedDocument(documentId, data, authContext) {
   return updateReviewedDocument(documentId, reviewedData, authContext.company._id);
 }
 
-async function approveDocument(documentId, data, authContext) {
+async function approveDocument(documentId, data, authContext, confirmLowConfidence = false) {
   if (!data) {
     throw new HttpError(400, "Липсват данни за одобряване.");
+  }
+  if (typeof confirmLowConfidence !== "boolean") {
+    throw new HttpError(400, "Потвърждението за ръчна проверка трябва да е true или false.");
   }
 
   const existing = await findDocumentById(documentId, authContext.company._id);
@@ -336,7 +339,14 @@ async function approveDocument(documentId, data, authContext) {
     ? { ...data, documentType: existing.document_type }
     : data;
   const reviewedData = await applyAutomaticChecks(submittedData, authContext, documentId);
+  if (confirmLowConfidence) {
+    reviewedData.reviewReasons = reviewedData.reviewReasons.filter((reason) => reason !== "low_confidence");
+    reviewedData.needsReview = reviewedData.reviewReasons.length > 0;
+  }
   if (reviewedData.needsReview) {
+    if (reviewedData.reviewReasons.length === 1 && reviewedData.reviewReasons[0] === "low_confidence") {
+      throw new HttpError(400, "OCR увереността е ниска. Провери данните по оригинала и отбележи потвърждението за ръчна проверка преди одобрение.");
+    }
     throw new HttpError(400, "Документът все още има липсващи или рискови полета и не може да бъде одобрен.");
   }
 

@@ -1,5 +1,23 @@
 ﻿.moduleRoot {}
 
+.reviewConfirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.reviewConfirmation input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  padding: 0;
+  accent-color: var(--primary, #17684d);
+}
+
 :global(.result-panel) {
   min-width: 0;
   container-type: inline-size;

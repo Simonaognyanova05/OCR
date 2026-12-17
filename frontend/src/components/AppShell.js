@@ -121,7 +121,7 @@ function AppShell({ auth, health, onLogout }) {
           <div className="topbar-actions">
             <div className={health?.ok ? 'status ok' : 'status'}>
               <i aria-hidden="true" />
-              <span>{health?.ok ? 'Системата е активна' : 'Няма връзка със системата'}</span>
+              <span>{health === null ? 'Проверка на връзката…' : health?.ok ? 'Системата е активна' : 'Няма връзка със системата'}</span>
             </div>
             <div className="user-chip">
               <strong>{auth.user?.email}</strong>

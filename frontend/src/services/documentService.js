@@ -38,6 +38,6 @@ export function saveDocumentReview(documentId, data, token) {
   return sendJson(`/api/documents/${documentId}/review`, 'PUT', { data }, token);
 }
 
-export function approveDocument(documentId, data, token) {
-  return sendJson(`/api/documents/${documentId}/approve`, 'POST', { data }, token);
+export function approveDocument(documentId, data, token, confirmLowConfidence = false) {
+  return sendJson(`/api/documents/${documentId}/approve`, 'POST', { data, confirmLowConfidence }, token);
 }
