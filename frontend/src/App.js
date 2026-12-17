@@ -277,7 +277,7 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
       const data = await saveDocumentReview(result.id, draft, auth.token);
       setResult(data);
       setDraft(data.data);
-      setNotice('Корекциите са запазени. Документът все още чака одобрение.');
+      setNotice('Документът е запазен. Ще го намериш в списъка със статус „за преглед“ и можеш да го довършиш по-късно.');
       refreshBusinessData();
     } catch (requestError) {
       setError(requestError.message);
@@ -286,14 +286,14 @@ function AuthenticatedApp({ auth, companyDraft, health, logout, saveAuth, update
     }
   }
 
-  async function handleApproveDocument() {
+  async function handleApproveDocument({ confirmLowConfidence = false } = {}) {
     if (!result?.id || !draft) return;
 
     setSaving(true);
     resetMessages();
 
     try {
-      const data = await approveDocument(result.id, draft, auth.token);
+      const data = await approveDocument(result.id, draft, auth.token, confirmLowConfidence);
       setResult(data);
       setDraft(data.data);
       setNotice('Документът е одобрен.');
@@ -472,7 +472,7 @@ function LoginPage({ authForm, authMode, error, loading, notice, onAuthFormChang
           <a href="mailto:pointsmart909@gmail.com">pointsmart909@gmail.com</a>
         </div>
         <div className={health?.ok ? 'status ok' : 'status'}>
-          {health?.ok ? `Backend активен: ${health.model}` : 'Backend не е активен'}
+          {health === null ? 'Проверка на връзката…' : health?.ok ? `Backend активен: ${health.model}` : 'Backend не е активен'}
         </div>
       </section>
       <AuthPanel

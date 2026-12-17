@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { documentTypeLabels, getDocumentGroup, paymentMethodLabels, reviewReasonLabels, warningLabels } from '../constants/labels';
 import { getImportantWarnings } from '../utils/review';
 import DocumentPreview from './DocumentPreview';
@@ -60,6 +61,31 @@ function ContractResult({ draft, result, token }) {
         </details>
       </section>
     </div>
+  );
+}
+
+function ReviewActions({ draft, onSaveReview, onApprove, saving }) {
+  const [confirmed, setConfirmed] = useState(false);
+  const needsConfirmation = draft.reviewReasons?.includes('low_confidence');
+
+  useEffect(() => {
+    setConfirmed(false);
+  }, [draft]);
+
+  return (
+    <>
+      <p className="notice">Можеш да запазиш документа и с празни полета или предупреждения. Ще го намериш в списъка с документи със статус „за преглед“ и можеш да го довършиш по-късно. Одобрението го включва във финансовите справки, ако е фактура или касова бележка.</p>
+      {needsConfirmation && (
+        <label className={styles.reviewConfirmation}>
+          <input type="checkbox" checked={confirmed} disabled={saving} onChange={(event) => setConfirmed(event.target.checked)} />
+          <span>Проверих данните по оригиналния документ и потвърждавам, че са верни, въпреки ниската OCR увереност.</span>
+        </label>
+      )}
+      <div className="actions">
+        <button type="button" onClick={onSaveReview} disabled={saving}>Запази документа</button>
+        <button type="button" className="secondary-button" onClick={() => onApprove({ confirmLowConfidence: Boolean(needsConfirmation && confirmed) })} disabled={saving || (needsConfirmation && !confirmed)}>Одобри документа</button>
+      </div>
+    </>
   );
 }
 
@@ -128,9 +154,13 @@ function ExpenseResult({
         )}
 
         <div className="edit-form review-fields">
+          <SelectField label="Вид документ" path="documentType" draft={draft} onChange={onUpdateDraft} options={['invoice', 'receipt']} labels={documentTypeLabels} />
+          <Field label="Номер на документа" path="documentNumber" draft={draft} onChange={onUpdateDraft} />
           <Field label="Дата" path="issueDate" type="date" draft={draft} onChange={onUpdateDraft} />
           <Field label="Доставчик" path="supplierName" draft={draft} onChange={onUpdateDraft} />
+          <Field label="ЕИК / ДДС номер на доставчика" path="supplierVatNumber" draft={draft} onChange={onUpdateDraft} />
           <Field label="Получател" path="recipientName" draft={draft} onChange={onUpdateDraft} />
+          <Field label="ЕИК / ДДС номер на получателя" path="recipientVatNumber" draft={draft} onChange={onUpdateDraft} />
           <Field label="Сума" path="totalAmount" type="number" draft={draft} onChange={onUpdateDraft} />
           <Field label="ДДС" path="vatAmount" type="number" draft={draft} onChange={onUpdateDraft} />
           <SelectField label="Начин на плащане" path="paymentMethod" draft={draft} onChange={onUpdateDraft} options={['cash', 'card', 'bank_transfer', 'unknown']} labels={paymentMethodLabels} />
@@ -161,10 +191,7 @@ function ExpenseResult({
         )}
 
         {!publicMode && (
-          <div className="actions">
-            <button type="button" className="secondary-button" onClick={onSaveReview} disabled={saving}>Запази корекциите</button>
-            <button type="button" onClick={onApprove} disabled={saving}>Одобри документа</button>
-          </div>
+          <ReviewActions key={result?.id} draft={draft} onSaveReview={onSaveReview} onApprove={onApprove} saving={saving} />
         )}
 
         <details>
@@ -227,10 +254,7 @@ function AutomotiveResult({ draft, onApprove, onSaveReview, onUpdateDraft, resul
           ))}
           {!draft.parts?.length && <p className="empty">Не са разпознати части.</p>}
         </details>
-        <div className="actions">
-          <button type="button" className="secondary-button" onClick={onSaveReview} disabled={saving}>Запази корекциите</button>
-          <button type="button" onClick={onApprove} disabled={saving}>Одобри документа</button>
-        </div>
+        <ReviewActions key={result?.id} draft={draft} onSaveReview={onSaveReview} onApprove={onApprove} saving={saving} />
         <details><summary>JSON резултат</summary><pre>{JSON.stringify(result, null, 2)}</pre></details>
       </section>
     </div>
@@ -299,10 +323,7 @@ function ConstructionResult({ draft, onApprove, onSaveReview, onUpdateDraft, res
           ))}
           {!draft.deadlines?.length && <p className="empty">Не са разпознати междинни срокове.</p>}
         </details>
-        <div className="actions">
-          <button type="button" className="secondary-button" onClick={onSaveReview} disabled={saving}>Запази корекциите</button>
-          <button type="button" onClick={onApprove} disabled={saving}>Одобри документа</button>
-        </div>
+        <ReviewActions key={result?.id} draft={draft} onSaveReview={onSaveReview} onApprove={onApprove} saving={saving} />
         <details><summary>JSON резултат</summary><pre>{JSON.stringify(result, null, 2)}</pre></details>
       </section>
     </div>

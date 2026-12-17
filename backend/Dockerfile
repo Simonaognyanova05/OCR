@@ -21,9 +21,8 @@ COPY requirements.txt ./
 RUN python3 -m pip install --break-system-packages --no-cache-dir -r requirements.txt
 
 COPY . .
-RUN chmod +x scripts/render-start.sh
 RUN freshclam --stdout || true
 
 EXPOSE 3000
 
-CMD ["./scripts/render-start.sh"]
+CMD ["sh", "-c", "freshclam --stdout || echo 'ClamAV signature update failed; continuing with the bundled database if available.'; exec npm start"]

@@ -82,7 +82,7 @@ async function saveReviewHandler(req, res, next) {
 
 async function approveDocumentHandler(req, res, next) {
   try {
-    const approved = await approveDocument(req.params.id, req.body?.data, req.auth);
+    const approved = await approveDocument(req.params.id, req.body?.data, req.auth, req.body?.confirmLowConfidence);
     res.json(approved);
   } catch (error) {
     next(error);

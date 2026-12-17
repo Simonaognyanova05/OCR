@@ -1,0 +1,40 @@
+{
+  "capturedAt": "2026-12-10T12:57:16.620Z",
+  "sourceBranch": "test",
+  "sourceCommit": "8fc5f99",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "deviceScaleFactor": 2,
+  "screenshots": [
+    {
+      "file": "centche-homepage-desktop.png",
+      "source": "https://centche.online/ocr-fakturi-kasovi-belezhki",
+      "mode": "actual-public-homepage",
+      "syntheticData": false,
+      "heading": "OCR за фактури и касови бележки"
+    },
+    {
+      "file": "centche-homepage-full.png",
+      "source": "https://centche.online/ocr-fakturi-kasovi-belezhki",
+      "mode": "actual-public-homepage-full",
+      "syntheticData": false
+    },
+    {
+      "file": "centche-dashboard-demo.png",
+      "source": "current frontend/build at /",
+      "mode": "actual-ui-with-intercepted-synthetic-api-data",
+      "syntheticData": true,
+      "identityAnonymized": true
+    },
+    {
+      "file": "centche-expense-control-demo.png",
+      "source": "current frontend/build at /expense-control",
+      "mode": "actual-ui-with-intercepted-synthetic-api-data",
+      "syntheticData": true,
+      "estimatesNotRealSavings": true
+    }
+  ],
+  "realOcrRequests": 0
+}
